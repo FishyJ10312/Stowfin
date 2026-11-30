@@ -26,6 +26,8 @@ jobs:
           sudo xcode-select -s "$latest"
           xcrun swiftc --version
       - name: Build and verify the signature
+        env:
+          STOWFIN_ADHOC_SIGN: "1"
         run: |
           zsh build.sh .build/ci-output
           codesign --verify --deep --strict ".build/ci-output/轻扫.app"
