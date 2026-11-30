@@ -60,9 +60,9 @@
     "Actual macOS 14 hardware",
     "Physical external-disk disconnection"
   ],
-  "app_zip_sha256": "PENDING",
-  "executable_sha256": "PENDING",
-  "source_commit_built": "PENDING",
-  "full_suite_runs_on_built_commit": 0,
-  "app_zip_bytes": "PENDING"
+  "app_zip_sha256": "7bc6bec8fe882ca0f95fce7b9aec11b80a04ad1a8ddd3adc7bf976c4d05d5dac",
+  "executable_sha256": "b4c0be70646ec2cf4df954c6f7f5f30f611073b15d027d910c9cb8d098355e9f",
+  "source_commit_built": "a5759c7b12389f86e46fd4e316c26b335758ae4d",
+  "full_suite_runs_on_built_commit": 1,
+  "app_zip_bytes": 2033049
 }
