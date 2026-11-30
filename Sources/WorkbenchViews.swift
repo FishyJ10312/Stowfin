@@ -643,7 +643,7 @@ struct DependencyToolView: View {
               HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                   Text(verbatim: item.project.lastPathComponent + " / " + item.folder.lastPathComponent).font(.system(size: 13, weight: .medium))
-                  Text(L(item.kind + " · 项目最近修改于 " + item.projectActivity.formatted(date: .abbreviated, time: .omitted))).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                  Text(L(item.kind) + " · " + L("项目最近修改于 " + item.projectActivity.formatted(date: .abbreviated, time: .omitted))).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
                   Text(L("需要时重新生成：") + item.rebuild).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).textSelection(.enabled)
                   Text(verbatim: item.folder.path).font(.system(size: 11)).foregroundStyle(SweepStyle.secondary).textSelection(.enabled)
                 }

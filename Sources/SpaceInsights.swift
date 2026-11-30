@@ -175,7 +175,7 @@ enum Diagnostics {
     static func redact(_ text: String, home: String) -> String {
         var value = text.replacingOccurrences(of: home, with: "~")
         if let expression = try? NSRegularExpression(pattern: #"(?:~|/(?:Users|Volumes|private|var|Applications|Library))(?:/[^\s：:，,；;）)]*)+"#) {
-            value = expression.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "<路径>")
+            value = expression.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "<path>")
         }
         return value
     }

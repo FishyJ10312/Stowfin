@@ -8,6 +8,8 @@ English · [简体中文](README.zh-CN.md)
 
 Stowfin is a local macOS storage browser and manual cleanup tool, licensed under MIT. Explore usage by application or folder, review installers, cache and personal files separately, then choose what to move to Trash.
 
+**Every item explains why it can go, and every cleanup can be undone.** Each rule names the exact folder and file structure it matches, the effect of removing it and the tool's own documentation; anything outside the rules is never recommended. Cleanup moves files to the Trash in recorded batches that you can restore. [All cleanup rules](docs/RULES.en.md)
+
 **1.8.7 Beta · build 22.** The app displays **Stowfin** in English and **轻扫** in Simplified Chinese. This Beta uses a local signing certificate and ships **without Apple notarization or a Developer ID signature**. macOS may ask you to verify the app on first launch. Follow the [installation guide](docs/INSTALL.en.md).
 
 [Download for Apple Silicon](https://github.com/FishyJ10312/Stowfin/releases/download/v1.8.7-beta/Stowfin-1.8.7-beta-arm64.zip) · [Beta release](https://github.com/FishyJ10312/Stowfin/releases/tag/v1.8.7-beta) · [Report an issue](https://github.com/FishyJ10312/Stowfin/issues/new?template=bug_report_en.md)
@@ -72,14 +74,18 @@ Related applications may be asked to quit normally. Save your work when prompted
 
 - **Storage browser:** application totals, folder navigation and breadcrumbs, parent/back controls, paginated lists, full-index search and a space map.
 - **Complete cleanup list:** purpose-based groups, classification evidence, impact descriptions and previews. Adding recommendations never automatically selects media or projects.
-- **Developer and app caches:** common locations also cover npm, Cargo, Gradle, iOS Simulator, Slack, VS Code and Discord caches. Each rule opens only its own cache folder; other hidden folders and Library data stay unread.
+- **Developer and app caches:** common locations also cover npm, Yarn 1, CocoaPods, Cargo, Gradle, iOS Simulator, Slack, VS Code, Discord and Spotify caches. Each rule opens only its own cache folder; other hidden folders and Library data stay unread.
 - **Large files unused for a long time:** lists large personal files whose latest modification, opening or addition is more than six months old. They still need individual selection and a second confirmation.
 - **Trash usage:** after cleanup, shows how much the Trash now holds, since the space is freed only when you empty it.
+- **System Data explained:** My Mac lists what usually hides in "System Data" (purgeable space, Time Machine local snapshots, swap, iPhone/iPad backups, Xcode device support and archives, simulators, Docker) with where to handle each. Read-only.
+- **Dependency folders in inactive projects:** Tools → Dependencies finds node_modules, Rust target, Python virtual environments, Pods and .next in projects untouched for 3–12 months, with the command to rebuild each. Read-only.
+- **Space reminders:** an optional notification when free space falls below 20 GB, and a 7-day growth summary from your storage analyses. Free space also shows the Finder figure including purgeable space.
+- **First-run guide and dark mode:** a short guide on first launch covers what Stowfin does and never does and checks Full Disk Access. The interface follows the system appearance.
 - **Update check:** check GitHub for a newer release from the sidebar. Daily automatic checks are off by default, and nothing is downloaded or installed automatically.
 - **Access assistant:** identifies unread locations, guides you to the required macOS permission and performs a real read after you return.
 - **Incremental scans:** updates changed areas and continues incomplete folders.
 - **Operation journal and restore:** logs each file operation, reconciles interrupted batches on restart and restores without overwriting existing destinations.
-- **Tools:** DaVinci proxy/cache browsing, duplicate checks, verified archive copies, application/private-data review, user LaunchAgents, storage growth and optional memory monitoring.
+- **Tools:** DaVinci proxy/cache browsing, duplicate checks, verified archive copies, application/private-data review, storage growth and an optional menu bar monitor for free space and memory pressure. Help → Copy Diagnostics copies a path-free summary for bug reports.
 
 ## Languages
 
