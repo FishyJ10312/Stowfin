@@ -12,8 +12,6 @@
 | pip `cache-pip` | `~/Library/Caches/pip` | `http-v2`、`http` 哈希文件与 `wheels/*.whl`，7 天未修改 | 推荐清理 | 下次安装重新下载或构建 | [pip](https://pip.pypa.io/en/stable/topics/caching/) |
 | Homebrew `cache-homebrew` | `~/Library/Caches/Homebrew/downloads` | 以 64 位哈希开头的下载文件，7 天未修改 | 推荐清理 | 重新安装时重新下载 | [Homebrew](https://docs.brew.sh/Manpage#cleanup-options-formulacask-) |
 | Go `cache-go-build` | `~/Library/Caches/go-build` | `xx/<64 位哈希>-a/-d`，7 天未修改 | 推荐清理 | 首次编译变慢 | [Go](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching) |
-| Yarn 1 `cache-yarn` | `~/Library/Caches/Yarn/v*` | 以 `npm-` 开头的包目录，7 天未修改 | 推荐清理 | 下次安装重新下载 | [Yarn](https://classic.yarnpkg.com/en/docs/cli/cache) |
-| CocoaPods `cache-cocoapods` | `~/Library/Caches/CocoaPods/Pods` | `Release`、`External`、`Specs` 缓存，7 天未修改 | 推荐清理 | 下次 `pod install` 重新下载 | [CocoaPods](https://guides.cocoapods.org/terminal/commands.html#pod_cache_clean) |
 | npm `cache-npm` | `~/.npm/_cacache` | `content-v2` 与 `index-v5` 哈希结构 | 推荐清理 | 下次安装重新下载 | [npm](https://docs.npmjs.com/cli/commands/npm-cache) |
 | Cargo `cache-cargo` | `~/.cargo/registry/cache` | `.crate` 压缩包 | 推荐清理 | 按需重新下载 | [Cargo](https://doc.rust-lang.org/cargo/guide/cargo-home.html) |
 | Gradle `cache-gradle` | `~/.gradle/caches/modules-2/files-2.1` | 依赖文件，30 天未修改 | 推荐清理 | 首次构建重新下载 | [Gradle](https://docs.gradle.org/current/userguide/dependency_caching.html) |

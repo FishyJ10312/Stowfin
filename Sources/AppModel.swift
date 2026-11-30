@@ -846,8 +846,9 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     /// First launch shows a short guide once: what Stowfin does and does not do, file access, first scan.
     static let onboardingKey = "QingSweep.onboardingCompleted"
     @Published var showingOnboarding = false
-    func showOnboardingIfNeeded(defaults: UserDefaults = .standard) {
-        if !defaults.bool(forKey: Self.onboardingKey) && history.isEmpty && scannedAt == nil { showingOnboarding = true }
+    /// Only the installed app shows it; native interface harnesses host ContentView in a plain executable.
+    func showOnboardingIfNeeded(defaults: UserDefaults = .standard, isApplicationBundle: Bool = Bundle.main.bundleURL.pathExtension == "app") {
+        if isApplicationBundle && !defaults.bool(forKey: Self.onboardingKey) && history.isEmpty && scannedAt == nil { showingOnboarding = true }
     }
     /// Reading the home Trash needs Full Disk Access, the same check cleanup relies on.
     var hasFullDiskAccess: Bool { (try? FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent(".Trash").path)) != nil }

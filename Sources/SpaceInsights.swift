@@ -174,7 +174,7 @@ enum Diagnostics {
     /// Replaces anything that looks like an absolute path with a placeholder.
     static func redact(_ text: String, home: String) -> String {
         var value = text.replacingOccurrences(of: home, with: "~")
-        if let expression = try? NSRegularExpression(pattern: #"(?:~|/(?:Users|Volumes|private|var|Applications|Library))(?:/[^\s：:，,；;）)]*)+"#) {
+        if let expression = try? NSRegularExpression(pattern: #"(?:~|/(?:Users|Volumes|private|var|Applications|Library))/[^\n：:，,；;）)]*"#) {
             value = expression.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "<path>")
         }
         return value

@@ -74,7 +74,7 @@ Related applications may be asked to quit normally. Save your work when prompted
 
 - **Storage browser:** application totals, folder navigation and breadcrumbs, parent/back controls, paginated lists, full-index search and a space map.
 - **Complete cleanup list:** purpose-based groups, classification evidence, impact descriptions and previews. Adding recommendations never automatically selects media or projects.
-- **Developer and app caches:** common locations also cover npm, Yarn 1, CocoaPods, Cargo, Gradle, iOS Simulator, Slack, VS Code, Discord and Spotify caches. Each rule opens only its own cache folder; other hidden folders and Library data stay unread.
+- **Developer and app caches:** common locations also cover npm, Cargo, Gradle, iOS Simulator, Slack, VS Code, Discord and Spotify caches. Each rule opens only its own cache folder; other hidden folders and Library data stay unread.
 - **Large files unused for a long time:** lists large personal files whose latest modification, opening or addition is more than six months old. They still need individual selection and a second confirmation.
 - **Trash usage:** after cleanup, shows how much the Trash now holds, since the space is freed only when you empty it.
 - **System Data explained:** My Mac lists what usually hides in "System Data" (purgeable space, Time Machine local snapshots, swap, iPhone/iPad backups, Xcode device support and archives, simulators, Docker) with where to handle each. Read-only.

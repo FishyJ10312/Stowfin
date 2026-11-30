@@ -12,8 +12,6 @@ Cleanup only moves files to the Trash, records each batch and can restore it fro
 | pip `cache-pip` | `~/Library/Caches/pip` | `http-v2` / `http` hash files and `wheels/*.whl`, 7 days old | Recommended | Re-downloaded or rebuilt | [pip](https://pip.pypa.io/en/stable/topics/caching/) |
 | Homebrew `cache-homebrew` | `~/Library/Caches/Homebrew/downloads` | Downloads named with a 64-character hash, 7 days old | Recommended | Re-downloaded on reinstall | [Homebrew](https://docs.brew.sh/Manpage#cleanup-options-formulacask-) |
 | Go `cache-go-build` | `~/Library/Caches/go-build` | `xx/<64-hex>-a/-d`, 7 days old | Recommended | First build is slower | [Go](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching) |
-| Yarn 1 `cache-yarn` | `~/Library/Caches/Yarn/v*` | Package folders starting with `npm-`, 7 days old | Recommended | Re-downloaded on install | [Yarn](https://classic.yarnpkg.com/en/docs/cli/cache) |
-| CocoaPods `cache-cocoapods` | `~/Library/Caches/CocoaPods/Pods` | `Release`, `External`, `Specs`, 7 days old | Recommended | Re-downloaded by `pod install` | [CocoaPods](https://guides.cocoapods.org/terminal/commands.html#pod_cache_clean) |
 | npm `cache-npm` | `~/.npm/_cacache` | `content-v2` and `index-v5` hash layout | Recommended | Re-downloaded on install | [npm](https://docs.npmjs.com/cli/commands/npm-cache) |
 | Cargo `cache-cargo` | `~/.cargo/registry/cache` | `.crate` archives | Recommended | Re-downloaded when needed | [Cargo](https://doc.rust-lang.org/cargo/guide/cargo-home.html) |
 | Gradle `cache-gradle` | `~/.gradle/caches/modules-2/files-2.1` | Dependency files, 30 days old | Recommended | Re-downloaded on first build | [Gradle](https://docs.gradle.org/current/userguide/dependency_caching.html) |

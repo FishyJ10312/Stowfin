@@ -188,7 +188,7 @@ private enum OpenFileProbe {
             else if tag == 110, let pid, paths.contains(value) { result.openFiles[value, default: []].insert(pid) }
         }
         let rules = Set(items.filter { $0.assessment.needsClosedApps }.map { $0.assessment.ruleID })
-        let processRules: Set<String> = ["cache-pip", "cache-homebrew", "cache-npm", "cache-cargo", "cache-gradle", "cache-simulator", "cache-yarn", "cache-cocoapods"]
+        let processRules: Set<String> = ["cache-pip", "cache-homebrew", "cache-npm", "cache-cargo", "cache-gradle", "cache-simulator"]
         if !rules.isDisjoint(with: processRules) {
             let processes = try command("/bin/ps", ["-axo", "pid=,comm=,args="], allowed: [0])
             for line in String(decoding: processes, as: UTF8.self).split(separator: "\n") {

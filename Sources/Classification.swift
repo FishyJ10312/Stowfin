@@ -217,12 +217,6 @@ final class FileClassifier {
             if match("^com\\.microsoft\\.edgemac/(?:Default|Profile [0-9]+)/(?:Cache/Cache_Data|Code Cache/(?:js|wasm)|GPUCache)/(?:[a-f0-9]+_(?:[0-9]+|s)|[a-f0-9]+)$", rel) != nil {
                 return FileAssessment(category: .cache, disposition: .conditional, owner: "Microsoft Edge", group: "Edge 网页与代码缓存", reason: "仅处理网页与代码缓存；不包含登录状态、密码和历史。", evidence: "精确 Chromium 缓存结构；" + ageEvidence, ruleID: "cache-edge", blockingAppIDs: ["com.microsoft.edgemac"], needsClosedApps: true)
             }
-            if match("^Yarn/v[0-9]+/npm-[^/]+/.+", rel) != nil {
-                return FileAssessment(category: .cache, disposition: days >= 7 ? .priority : .manual, owner: "Yarn", group: "Yarn 下载缓存", reason: "已识别 Yarn 1 的包下载缓存；之后安装会重新下载，项目里的 node_modules 不受影响。", evidence: ageEvidence + " 仅匹配 Yarn/v* 下以 npm- 开头的包目录，不包含 Yarn 配置和全局安装的包。", ruleID: "cache-yarn", confidence: "已知缓存目录与格式", sourceURL: "https://classic.yarnpkg.com/en/docs/cli/cache", needsClosedApps: true)
-            }
-            if match("^CocoaPods/Pods/(?:Release|External|Specs)/.+", rel) != nil {
-                return FileAssessment(category: .cache, disposition: days >= 7 ? .priority : .manual, owner: "CocoaPods", group: "CocoaPods 下载缓存", reason: "已识别 CocoaPods 的 Pod 下载缓存；之后 pod install 会重新下载，项目里的 Pods 目录不受影响。", evidence: ageEvidence + " 仅匹配 CocoaPods/Pods 的发布、外部源和规格缓存，不包含项目和 Podfile。", ruleID: "cache-cocoapods", confidence: "已知缓存目录与格式", sourceURL: "https://guides.cocoapods.org/terminal/commands.html#pod_cache_clean", needsClosedApps: true)
-            }
             if match("^com\\.spotify\\.client/Data/.+", rel) != nil {
                 return FileAssessment(category: .cache, disposition: .conditional, owner: "Spotify", group: "Spotify 播放缓存", reason: "在线播放时缓存的音频；之后播放会重新下载。不包含离线下载的歌曲。", evidence: ageEvidence + " 仅匹配 Caches/com.spotify.client/Data；离线下载位于 Application Support，不在扫描范围。" + (context.runningIDs.contains("com.spotify.client") ? " Spotify 正在运行，清理前会自动退出。" : " 清理前会检查 Spotify 是否已退出。"), ruleID: "cache-spotify", confidence: "精确缓存子目录", blockingAppIDs: ["com.spotify.client"], needsClosedApps: true)
             }

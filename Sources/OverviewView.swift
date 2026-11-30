@@ -37,7 +37,7 @@ struct OverviewView: View {
                 cleanupLedger
                 SystemDataView()
                 HStack(spacing: 24) {
-                    Toggle(L("菜单栏显示可用空间与内存压力"), isOn: $model.workbench.menuEnabled).toggleStyle(.switch).controlSize(.small)
+                    Toggle(L("菜单栏显示可用空间与内存压力"), isOn: Binding(get: { model.workbench.menuEnabled }, set: { model.workbench.menuEnabled = $0 })).toggleStyle(.switch).controlSize(.small)
                     SpaceAlertToggle()
                     Spacer()
                     Button { model.section = .history } label: {
