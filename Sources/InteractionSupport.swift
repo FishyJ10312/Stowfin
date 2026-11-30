@@ -117,3 +117,9 @@ extension ScanConfiguration {
         !roots.isEmpty && roots.count <= 100 && minimumBytes >= 0 && (unusedDays.map { (1...3650).contains($0) } ?? true) && roots.allSatisfy { $0.isFileURL && policy.permits($0) }
     }
 }
+
+/// An application that holds files selected for cleanup.
+struct CleanupBlocker: Equatable, Identifiable {
+    let id: String
+    let name: String
+}

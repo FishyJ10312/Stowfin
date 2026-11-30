@@ -217,6 +217,9 @@ final class FileClassifier {
             if match("^com\\.microsoft\\.edgemac/(?:Default|Profile [0-9]+)/(?:Cache/Cache_Data|Code Cache/(?:js|wasm)|GPUCache)/(?:[a-f0-9]+_(?:[0-9]+|s)|[a-f0-9]+)$", rel) != nil {
                 return FileAssessment(category: .cache, disposition: .conditional, owner: "Microsoft Edge", group: "Edge 网页与代码缓存", reason: "仅处理网页与代码缓存；不包含登录状态、密码和历史。", evidence: "精确 Chromium 缓存结构；" + ageEvidence, ruleID: "cache-edge", blockingAppIDs: ["com.microsoft.edgemac"], needsClosedApps: true)
             }
+            if match("^com\\.spotify\\.client/Data/.+", rel) != nil {
+                return FileAssessment(category: .cache, disposition: .conditional, owner: "Spotify", group: "Spotify 播放缓存", reason: "在线播放时缓存的音频；之后播放会重新下载。不包含离线下载的歌曲。", evidence: ageEvidence + " 仅匹配 Caches/com.spotify.client/Data；离线下载位于 Application Support，不在扫描范围。" + (context.runningIDs.contains("com.spotify.client") ? " Spotify 正在运行，清理前会自动退出。" : " 清理前会检查 Spotify 是否已退出。"), ruleID: "cache-spotify", confidence: "精确缓存子目录", blockingAppIDs: ["com.spotify.client"], needsClosedApps: true)
+            }
             if match("^go-build/[0-9a-f]{2}/[0-9a-f]{64}-[ad]$", rel) != nil {
                 return FileAssessment(category: .cache, disposition: days >= 7 ? .priority : .manual, owner: "Go", group: "Go 编译缓存", reason: "已识别 Go 编译缓存；之后编译会重新生成，首次编译可能更慢。", evidence: ageEvidence + " 仅匹配 go-build 缓存结构，不包含模块下载和源码。", ruleID: "cache-go-build", confidence: "已知缓存目录与格式", sourceURL: "https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching", needsClosedApps: true)
             }
@@ -227,7 +230,7 @@ final class FileClassifier {
         if SafetyPolicy.within(url, derived) {
             let rel = String(path.dropFirst(derived.path.count + 1))
             if match("^[^/]+/Build/Intermediates\\.noindex/", rel) != nil {
-                return FileAssessment(category: .cache, disposition: .protected, owner: "Xcode", group: "Xcode 编译中间文件", reason: "项目生成的编译中间文件；清理后需要重新编译，请自行确认。", evidence: "仅识别 DerivedData 的 Build/Intermediates.noindex；排除源码包、Archives 与模块缓存。", ruleID: "cache-xcode-intermediates", sourceURL: "https://help.apple.com/xcode/mac/current/en.lproj/deva52afe8a4.html", blockingAppIDs: ["com.apple.dt.Xcode"], needsClosedApps: true)
+                return FileAssessment(category: .cache, disposition: .conditional, owner: "Xcode", group: "Xcode 编译中间文件", reason: "项目生成的编译中间文件，可重建；清理后下次需要完整重新编译。", evidence: "仅识别 DerivedData 的 Build/Intermediates.noindex；排除源码包、Archives 与模块缓存。", ruleID: "cache-xcode-intermediates", sourceURL: "https://help.apple.com/xcode/mac/current/en.lproj/deva52afe8a4.html", blockingAppIDs: ["com.apple.dt.Xcode"], needsClosedApps: true)
             }
         }
         if SafetyPolicy.within(url, logRoot), (["log", "ips", "crash"].contains(ext) || match("\\.log\\.[0-9]+$", name) != nil) {
