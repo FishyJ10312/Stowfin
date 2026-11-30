@@ -32,7 +32,7 @@
 
 ## 验证 / Validation
 
-在 macOS 27.2 的 Apple 芯片 Mac 上完整运行 `check.sh`：25 组 955 项自动检查通过，包含 126 项真实终止进程后的中断恢复检查、62 项缓存白名单检查、35 项废纸篓占用 / 长期未用 / 检查更新检查，英文目录验证 894 条词条。所有文件操作只使用临时生成的文件，验收时没有启动应用。另一台 Mac 在默认安全设置下的首次启动、macOS 14 实机仍待验证。  
-The full `check.sh` suite passed on Apple Silicon running macOS 27.2: 955 automated checks in 25 groups, including 126 crash-recovery checks that really terminate dedicated processes, 62 allowlisted-cache checks, 35 checks for Trash usage, unused files and the update check, and English localization of 894 entries. All file operations used generated files, and the app was not launched for validation. First launch on another Mac under default security settings and actual macOS 14 hardware are still awaiting validation.
+在 macOS 27.2 的 Apple 芯片 Mac 上完整运行 `check.sh`：26 组 1,004 项自动检查通过，包含 126 项真实终止进程后的中断恢复检查、62 项缓存白名单检查、35 项废纸篓占用 / 长期未用 / 检查更新检查、49 项稳定性 / 首次引导 / 系统数据检查，英文目录验证 974 条词条。所有文件操作只使用临时生成的文件，验收时没有启动应用。另一台 Mac 在默认安全设置下的首次启动、macOS 14 实机仍待验证。  
+The full `check.sh` suite passed on Apple Silicon running macOS 27.2: 1,004 automated checks in 26 groups, including 126 crash-recovery checks that really terminate dedicated processes, 62 allowlisted-cache checks, 35 checks for Trash usage, unused files and the update check, 49 checks for the stability, first-run and System Data changes, and English localization of 974 entries. All file operations used generated files, and the app was not launched for validation. First launch on another Mac under default security settings and actual macOS 14 hardware are still awaiting validation.
 
 [SHA-256 校验值 / Checksums](https://github.com/FishyJ10312/Stowfin/releases/download/v1.9.0-beta/SHA256SUMS.txt) · [验收记录 / Validation record](https://github.com/FishyJ10312/Stowfin/blob/v1.9.0-beta/docs/validation-1.9.0-beta.json)

@@ -100,8 +100,8 @@ Switching language preserves selections and stored records. File names and paths
 | Hardware | Apple Silicon / arm64; no Intel download in this release |
 | macOS | Built for macOS 14 or later; actual device validation on macOS 27.2 |
 | Signing | Persistent local certificate and Hardened Runtime; **no Developer ID or Apple notarization** |
-| Checks | Full suite: 955 automated checks in 25 groups, including 126 crash-recovery checks, 62 allowlisted-cache checks, 35 checks for Trash usage, unused files and the update check, and localization of 894 entries. Separate 30,017-file list fixture. |
-| Native verification | Built app version, display names and signature checked. New cache rules, Trash usage, the unused-file view and the update check are covered by automated checks with generated files; the app was not launched for validation, so the new interface elements have no screenshots yet |
+| Checks | Full suite: 1,004 automated checks in 26 groups, including 126 crash-recovery checks, 62 allowlisted-cache checks, 35 checks for Trash usage, unused files and the update check, 49 checks for the stability, first-run and System Data changes, and localization of 974 entries. Separate 30,017-file list fixture. |
+| Native verification | Built app version, display names and signature checked. New features are covered by automated checks with generated files; the app was not launched for validation, so the new interface elements have no screenshots yet |
 | Still pending | First launch on another Mac with default Gatekeeper, actual macOS 14 hardware, more file systems and physical external-disk disconnection tests |
 
 This is a **Pre-release** for feedback. Try a disposable folder first. See the [release and validation notes](docs/RELEASE_1.9.0_BETA.md).
