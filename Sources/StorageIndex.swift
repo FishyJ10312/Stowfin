@@ -434,9 +434,9 @@ final class StorageIndex {
             let index = try StorageIndex(url: staging, create: true)
             let owners = StorageOwnerResolver(applications: applications)
             let classifier = FileClassifier(policy: SafetyPolicy(home: auditor.home), context: InspectionContext(applications: applications))
-            let scopeByRoot = Dictionary(uniqueKeysWithValues: roots.map { root in
+            let scopeByRoot = Dictionary(roots.map { root in
                 (root.url.path, ownershipRoots.filter { Self.contains(root.url, $0.url) }.max { $0.url.path.count < $1.url.path.count } ?? root)
-            })
+            }, uniquingKeysWith: { first, _ in first })
             func ownerForRecord(_ record: StorageRecord) -> StorageOwner {
                 let scope = scopeByRoot[record.root.url.path] ?? record.root
                 if scope.url.lastPathComponent == "Downloads", !record.isDirectory, let stamp = record.stamp {

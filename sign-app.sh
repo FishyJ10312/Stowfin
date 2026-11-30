@@ -7,6 +7,13 @@ if [[ -n "${QINGSWEEP_SIGNING_IDENTITY:-}" ]]; then
   codesign --verify --deep --strict "$app_path"
   exit 0
 fi
+# CI builds only need a valid signature to run checks; they never produce a release.
+if [[ "${STOWFIN_ADHOC_SIGN:-}" == 1 ]]; then
+  codesign --force --options runtime --timestamp=none --sign - "$app_path"
+  codesign --verify --deep --strict "$app_path"
+  print 'Signed ad hoc for CI. This build is not for distribution.'
+  exit 0
+fi
 signing_dir="$HOME/Library/Application Support/QingSweep Signing"
 keychain_path="$signing_dir/signing.keychain-db"
 password_path="$signing_dir/keychain-password"

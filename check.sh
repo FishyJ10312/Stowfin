@@ -57,6 +57,7 @@ trap 'exit 143' TERM HUP
 
 passed=()
 failed=()
+skipped=()
 started=$SECONDS
 
 total_checks=0
@@ -84,6 +85,7 @@ record() {
 # and runs the binary.
 run_group() {
     local name=$1; shift
+    if [[ " ${STOWFIN_SKIP_GROUPS:-} " == *" $name "* ]]; then print "== $name: skipped (STOWFIN_SKIP_GROUPS)"; skipped+=("$name"); return 0; fi
     local log_file="$log_dir/$name.log" group_started=$SECONDS group_status=0
     print "== $name"
     { "${compiler[@]}" "$@" -o ".build/$name" && ".build/$name" } 2>&1 | tee "$log_file" || group_status=$?
@@ -93,6 +95,7 @@ run_group() {
 # run_script <name> <script>: runs a check script that builds its own fixtures.
 run_script() {
     local name=$1 script=$2
+    if [[ " ${STOWFIN_SKIP_GROUPS:-} " == *" $name "* ]]; then print "== $name: skipped (STOWFIN_SKIP_GROUPS)"; skipped+=("$name"); return 0; fi
     local log_file="$log_dir/$name.log" group_started=$SECONDS group_status=0
     print "== $name"
     "$script" 2>&1 | tee "$log_file" || group_status=$?
@@ -124,9 +127,10 @@ run_group media-classification-tests "${common[@]}" Tests/MediaClassificationTes
 run_group crash-recovery-tests "${engine[@]}" Tests/CrashRecoveryTests.swift
 run_group localization-tests "${engine[@]}" Tests/LocalizationTests.swift
 run_group release19-tests "${engine[@]}" Tests/Release19Tests.swift
+run_group release110-tests "${engine[@]}" Tests/Release110Tests.swift
 
 print ""
-print "Summary: ${#passed} group(s) passed ($total_checks checks), ${#failed} failed, $((SECONDS - started))s. Logs: $log_dir/"
+print "Summary: ${#passed} group(s) passed ($total_checks checks), ${#failed} failed, ${#skipped} skipped, $((SECONDS - started))s. Logs: $log_dir/"
 if (( ${#failed} > 0 )); then
     print "Failed groups: ${failed[*]}"
     exit 1

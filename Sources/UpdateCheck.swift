@@ -49,12 +49,21 @@ enum UpdateCheck {
                   let url = URL(string: payload.html_url), url.scheme == "https", url.host == "github.com",
                   let version = version(fromTag: payload.tag_name) else { return nil }
             return ReleaseInfo(tag: payload.tag_name, version: version, name: payload.name ?? payload.tag_name, url: url, prerelease: payload.prerelease == true)
-        }.max { isNewer($1.version, than: $0.version) }
+        }.max { preferred($1, over: $0) }
     }
-    /// The newer release, or nil when `current` is already the latest.
-    static func newerRelease(than current: String, in data: Data) throws -> ReleaseInfo? {
-        guard let latest = try latest(fromJSON: data), isNewer(latest.version, than: current) else { return nil }
-        return latest
+    /// The newer release, or nil when `current` is already the latest. A Beta build is also
+    /// offered the final release of its own version number: 1.9.0 Beta → 1.9.0.
+    static func newerRelease(than current: String, currentIsPrerelease: Bool = false, in data: Data) throws -> ReleaseInfo? {
+        guard let latest = try latest(fromJSON: data) else { return nil }
+        if isNewer(latest.version, than: current) { return latest }
+        if currentIsPrerelease, !latest.prerelease, !isNewer(current, than: latest.version) { return latest }
+        return nil
+    }
+    /// The highest release, preferring a final release over a Beta of the same version.
+    static func preferred(_ a: ReleaseInfo, over b: ReleaseInfo) -> Bool {
+        if isNewer(a.version, than: b.version) { return true }
+        if isNewer(b.version, than: a.version) { return false }
+        return !a.prerelease && b.prerelease
     }
     static func fetch() async throws -> Data {
         let configuration = URLSessionConfiguration.ephemeral
@@ -81,11 +90,15 @@ enum UpdateCheck {
     private let defaults: UserDefaults
     private let fetch: () async throws -> Data
     let currentVersion: String
-    init(defaults: UserDefaults = .standard, currentVersion: String? = nil, fetch: @escaping () async throws -> Data = UpdateCheck.fetch) {
+    /// Beta builds carry `StowfinPrerelease` in Info.plist so the final release of the same version is offered.
+    let currentIsPrerelease: Bool
+    init(defaults: UserDefaults = .standard, currentVersion: String? = nil, currentIsPrerelease: Bool? = nil, fetch: @escaping () async throws -> Data = UpdateCheck.fetch) {
         self.defaults = defaults; self.fetch = fetch
         self.currentVersion = currentVersion ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        self.currentIsPrerelease = currentIsPrerelease ?? (Bundle.main.object(forInfoDictionaryKey: "StowfinPrerelease") as? Bool ?? false)
         automatic = defaults.bool(forKey: Self.automaticKey)
     }
+    var displayCurrentVersion: String { currentVersion + (currentIsPrerelease ? " Beta" : "") }
     var statusTitle: String {
         switch state {
         case .idle: return "检查更新"
@@ -97,8 +110,8 @@ enum UpdateCheck {
     }
     var resultMessage: String {
         switch state {
-        case .available(let release): return "轻扫 \(release.displayVersion) 已发布，当前为 \(currentVersion)。前往发布页下载；轻扫不会自动下载或安装。"
-        case .upToDate: return "当前 \(currentVersion) 已是最新版本。"
+        case .available(let release): return "轻扫 \(release.displayVersion) 已发布，当前为 \(displayCurrentVersion)。前往发布页下载；轻扫不会自动下载或安装。"
+        case .upToDate: return "当前 \(displayCurrentVersion) 已是最新版本。"
         case .failed: return "暂时无法连接 GitHub，请稍后重试。"
         case .idle, .checking: return ""
         }
@@ -110,7 +123,7 @@ enum UpdateCheck {
         Task {
             do {
                 let data = try await fetch()
-                let release = try UpdateCheck.newerRelease(than: currentVersion, in: data)
+                let release = try UpdateCheck.newerRelease(than: currentVersion, currentIsPrerelease: currentIsPrerelease, in: data)
                 state = release.map { .available($0) } ?? .upToDate
                 defaults.set(Date(), forKey: Self.lastCheckKey)
             } catch { state = .failed }

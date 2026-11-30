@@ -1,23 +1,40 @@
 import SwiftUI
+import AppKit
 
 // Direction: a disk ledger. Quiet surfaces, aligned figures, and capacity marks.
+// Every color follows the system appearance; the sidebar rail stays dark in both.
 enum SweepStyle {
-    static let accent = Color(red: 0.66, green: 0.27, blue: 0.13)
-    static let background = Color(red: 0.965, green: 0.965, blue: 0.955)
-    static let surface = Color.white
-    static let ink = Color(red: 0.14, green: 0.15, blue: 0.15)
-    static let secondary = Color(red: 0.40, green: 0.41, blue: 0.40)
-    static let line = Color.black.opacity(0.09)
+    static let accent = Color.sweep(light: (0.66, 0.27, 0.13), dark: (0.93, 0.55, 0.38))
+    static let background = Color.sweep(light: (0.965, 0.965, 0.955), dark: (0.11, 0.12, 0.12))
+    static let surface = Color.sweep(light: (1, 1, 1), dark: (0.16, 0.17, 0.17))
+    static let ink = Color.sweep(light: (0.14, 0.15, 0.15), dark: (0.91, 0.92, 0.91))
+    /// Text drawn on an `ink` fill.
+    static let onInk = Color.sweep(light: (1, 1, 1), dark: (0.11, 0.12, 0.12))
+    static let secondary = Color.sweep(light: (0.40, 0.41, 0.40), dark: (0.66, 0.67, 0.66))
+    static let line = Color.sweep(light: (0, 0, 0), dark: (1, 1, 1), lightAlpha: 0.09, darkAlpha: 0.12)
     static let rail = Color(red: 0.105, green: 0.12, blue: 0.12)
     static let warning = accent
 }
+extension Color {
+    /// A color with separate light and dark appearance values.
+    static func sweep(light: (Double, Double, Double), dark: (Double, Double, Double), lightAlpha: Double = 1, darkAlpha: Double = 1) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let value = isDark ? dark : light
+            return NSColor(srgbRed: value.0, green: value.1, blue: value.2, alpha: isDark ? darkAlpha : lightAlpha)
+        })
+    }
+}
 struct SweepPrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
-    var color: Color = SweepStyle.ink
+    let color: Color
+    private let label: Color
+    /// The default ink button inverts its label with the appearance; colored buttons keep white labels.
+    init(color: Color? = nil) { self.color = color ?? SweepStyle.ink; label = color == nil ? SweepStyle.onInk : .white }
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 13, weight: .medium))
             .padding(.horizontal, 20).frame(height: 36)
-            .foregroundStyle(isEnabled ? .white : SweepStyle.secondary)
+            .foregroundStyle(isEnabled ? label : SweepStyle.secondary)
             .background(isEnabled ? color.opacity(configuration.isPressed ? 0.8 : 1) : SweepStyle.line, in: RoundedRectangle(cornerRadius: 6))
     }
 }
@@ -68,9 +85,9 @@ struct CapacityRuler: View {
 extension CleanupScope {
     var color: Color {
         switch self {
-        case .recommended: return Color(red: 0.70, green: 0.16, blue: 0.20)
-        case .optional: return Color(red: 0.16, green: 0.36, blue: 0.66)
-        case .protected: return Color(red: 0.43, green: 0.28, blue: 0.65)
+        case .recommended: return Color.sweep(light: (0.70, 0.16, 0.20), dark: (0.80, 0.30, 0.33))
+        case .optional: return Color.sweep(light: (0.16, 0.36, 0.66), dark: (0.30, 0.50, 0.82))
+        case .protected: return Color.sweep(light: (0.43, 0.28, 0.65), dark: (0.58, 0.45, 0.82))
         }
     }
     var symbol: String {

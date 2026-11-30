@@ -3574,5 +3574,325 @@
   {
     "source": "只向 GitHub 查询公开的发布列表，不发送本机或文件信息；不会自动下载或安装。",
     "english": "Only asks GitHub for the public list of releases. No information about this Mac or its files is sent, and nothing is downloaded or installed automatically."
+  },
+  {
+    "source": "含可清除空间共 {0}，与 Finder 显示一致",
+    "english": "{0} including purgeable space, as Finder shows it"
+  },
+  {
+    "source": "可清除空间是 macOS 在需要时自动释放的部分，例如本地快照和可移除的 iCloud 文件。这里的可用空间只算现在就能用的。",
+    "english": "Purgeable space is what macOS frees by itself when needed, such as local snapshots and iCloud files it can remove. Available space here counts only what you can use right now."
+  },
+  {
+    "source": "只扫描常用位置（较快）",
+    "english": "Common Locations Only (Faster)"
+  },
+  {
+    "source": "更多扫描方式",
+    "english": "More Scan Options"
+  },
+  {
+    "source": "查找长期未动项目的依赖目录",
+    "english": "Find Dependency Folders in Inactive Projects"
+  },
+  {
+    "source": "菜单栏显示可用空间与内存压力",
+    "english": "Show free space and memory pressure in the menu bar"
+  },
+  {
+    "source": "可用空间低于 20 GB 时提醒",
+    "english": "Notify me when free space drops below 20 GB"
+  },
+  {
+    "source": "轻扫运行时每天最多提醒一次；关闭窗口后需开启菜单栏显示才会继续检查。",
+    "english": "At most one reminder a day while Stowfin runs. After closing the window, keep the menu bar display on so checks continue."
+  },
+  {
+    "source": "系统数据与其他占用",
+    "english": "System Data and Other Space"
+  },
+  {
+    "source": "检查",
+    "english": "Check"
+  },
+  {
+    "source": "解释「系统数据」里常见的大块占用：本地快照、可清除空间、设备备份、Xcode 与 Docker。",
+    "english": "Explains the usual large items behind \"System Data\": local snapshots, purgeable space, device backups, Xcode and Docker."
+  },
+  {
+    "source": "没有发现本地快照、设备备份或开发工具的大块占用。",
+    "english": "No large local snapshots, device backups or developer tool data found."
+  },
+  {
+    "source": "轻扫只解释这些占用，不会替你删除；请按说明在对应的应用或系统设置中处理。",
+    "english": "Stowfin only explains this space and never removes it. Handle each item in the app or system setting named."
+  },
+  {
+    "source": "在访达中显示",
+    "english": "Show in Finder"
+  },
+  {
+    "source": "至少 {0}",
+    "english": "At least {0}"
+  },
+  {
+    "source": "{0} 个文件，未读完",
+    "english": "{0} files, not fully read"
+  },
+  {
+    "source": "可清除空间",
+    "english": "Purgeable space"
+  },
+  {
+    "source": "本地快照、可移除的 iCloud 文件和系统缓存中，macOS 可以自行释放的部分。",
+    "english": "The part of local snapshots, removable iCloud files and system caches that macOS can free by itself."
+  },
+  {
+    "source": "不需要手动处理；空间不够时 macOS 会自动释放。",
+    "english": "Nothing to do. macOS frees it automatically when space runs low."
+  },
+  {
+    "source": "Time Machine 本地快照",
+    "english": "Time Machine local snapshots"
+  },
+  {
+    "source": "共 {0} 个。快照会占用「系统数据」，系统无法单独报告大小。",
+    "english": "{0} in total. Snapshots count towards \"System Data\"; macOS does not report their size separately."
+  },
+  {
+    "source": "macOS 通常在 24 小时后或空间不足时自动删除。完成一次 Time Machine 备份后会更快释放。",
+    "english": "macOS usually deletes them after 24 hours or when space runs low. Completing a Time Machine backup frees them sooner."
+  },
+  {
+    "source": "内存交换文件",
+    "english": "Memory swap files"
+  },
+  {
+    "source": "内存不够时写到磁盘上的部分。",
+    "english": "Memory written to disk when RAM runs short."
+  },
+  {
+    "source": "退出占用内存多的应用或重启后会减少。",
+    "english": "Shrinks after quitting memory-heavy apps or restarting."
+  },
+  {
+    "source": "iPhone / iPad 备份",
+    "english": "iPhone and iPad backups"
+  },
+  {
+    "source": "在访达边栏选择设备 →「管理备份」删除不再需要的备份。删除前确认已有 iCloud 或其他备份。",
+    "english": "Select the device in the Finder sidebar → Manage Backups to delete ones you no longer need. Make sure you have an iCloud or other backup first."
+  },
+  {
+    "source": "Xcode 设备支持文件",
+    "english": "Xcode device support files"
+  },
+  {
+    "source": "每个系统版本一份，连接设备调试时会重新生成。可在访达中删除旧系统版本的文件夹。",
+    "english": "One per OS version, recreated when you debug on a device. Delete folders for old OS versions in Finder."
+  },
+  {
+    "source": "Xcode 归档",
+    "english": "Xcode archives"
+  },
+  {
+    "source": "包含已提交版本的符号文件，删除后无法再符号化对应版本的崩溃报告。在 Xcode 的 Organizer 中管理。",
+    "english": "Holds symbols for submitted builds; without them, crash reports for those builds cannot be symbolicated. Manage them in Xcode's Organizer."
+  },
+  {
+    "source": "iOS 模拟器设备",
+    "english": "iOS simulator devices"
+  },
+  {
+    "source": "在终端运行 xcrun simctl delete unavailable 可移除已不支持的模拟器；其余在 Xcode 的设备与模拟器窗口中管理。",
+    "english": "Run xcrun simctl delete unavailable in Terminal to remove unsupported simulators; manage the rest in Xcode's Devices and Simulators window."
+  },
+  {
+    "source": "Docker 磁盘映像",
+    "english": "Docker disk image"
+  },
+  {
+    "source": "在 Docker Desktop 的设置 → Resources 中调整磁盘大小，或运行 docker system prune 清理不用的镜像。",
+    "english": "Resize the disk in Docker Desktop Settings → Resources, or run docker system prune to remove unused images."
+  },
+  {
+    "source": "项目依赖",
+    "english": "Dependencies"
+  },
+  {
+    "source": "长期未动项目的依赖目录",
+    "english": "Dependency Folders in Inactive Projects"
+  },
+  {
+    "source": "未修改时间",
+    "english": "Unchanged for"
+  },
+  {
+    "source": "开始查找",
+    "english": "Find"
+  },
+  {
+    "source": "重新查找",
+    "english": "Find Again"
+  },
+  {
+    "source": "在开发者、文稿、桌面等常见位置查找 node_modules、Rust target、Python 虚拟环境、Pods 等可重建目录。只列出项目本身在所选时间内没有改动的。",
+    "english": "Looks in Developer, Documents, Desktop and similar places for rebuildable folders such as node_modules, Rust target, Python virtual environments and Pods. Only projects unchanged for the chosen time are listed."
+  },
+  {
+    "source": "{0} 个目录 · {1}",
+    "english": "{0} folders · {1}"
+  },
+  {
+    "source": "项目最近修改于 {0}",
+    "english": "project last changed {0}"
+  },
+  {
+    "source": "需要时重新生成：",
+    "english": "Rebuild when needed: "
+  },
+  {
+    "source": "确认项目不再需要这些目录后，可在访达中移到废纸篓；需要时用上面的命令重新生成。",
+    "english": "Once you are sure a project no longer needs a folder, move it to the Trash in Finder; rebuild it with the command shown when needed."
+  },
+  {
+    "source": "Node.js 依赖",
+    "english": "Node.js dependencies"
+  },
+  {
+    "source": "Rust 编译产物",
+    "english": "Rust build output"
+  },
+  {
+    "source": "Python 虚拟环境",
+    "english": "Python virtual environment"
+  },
+  {
+    "source": "CocoaPods 依赖",
+    "english": "CocoaPods dependencies"
+  },
+  {
+    "source": "Next.js 构建缓存",
+    "english": "Next.js build cache"
+  },
+  {
+    "source": "python3 -m venv .venv，再安装依赖",
+    "english": "python3 -m venv .venv, then reinstall dependencies"
+  },
+  {
+    "source": "python3 -m venv venv，再安装依赖",
+    "english": "python3 -m venv venv, then reinstall dependencies"
+  },
+  {
+    "source": "欢迎使用轻扫",
+    "english": "Welcome to Stowfin"
+  },
+  {
+    "source": "清理只移到废纸篓，每一批都能在「清理记录」恢复。",
+    "english": "Cleanup only moves files to the Trash, and every batch can be restored from Cleanup History."
+  },
+  {
+    "source": "素材、照片和项目默认不勾选，删除前需要二次确认。",
+    "english": "Media, photos and projects start unselected and need a second confirmation."
+  },
+  {
+    "source": "每一项都写明识别依据和清理影响，不确定的不会推荐。",
+    "english": "Every item shows why it was identified and what removing it does. Nothing uncertain is recommended."
+  },
+  {
+    "source": "扫描和清理都在本机完成，不上传任何文件或路径。",
+    "english": "Scanning and cleanup run on this Mac. No files or paths are uploaded."
+  },
+  {
+    "source": "已获得完全磁盘访问",
+    "english": "Full Disk Access granted"
+  },
+  {
+    "source": "建议开启完全磁盘访问",
+    "english": "Full Disk Access recommended"
+  },
+  {
+    "source": "用于读取缓存、日志和废纸篓。在系统设置 → 隐私与安全 → 完全磁盘访问中打开轻扫，回来后点「重新检查」。",
+    "english": "Needed to read caches, logs and the Trash. Turn on Stowfin in System Settings → Privacy & Security → Full Disk Access, then come back and click Check Again."
+  },
+  {
+    "source": "稍后",
+    "english": "Later"
+  },
+  {
+    "source": "开始第一次扫描",
+    "english": "Start First Scan"
+  },
+  {
+    "source": "将先退出：",
+    "english": "Will quit first: "
+  },
+  {
+    "source": "跳过这些应用的文件",
+    "english": "Skip These Apps' Files"
+  },
+  {
+    "source": "移到废纸篓后可恢复；相关应用未退出或文件仍被占用时跳过。清空废纸篓后才会释放空间，克隆或共享的文件实际释放可能更少。",
+    "english": "Files moved to the Trash can be restored. Files whose apps did not quit or that are still in use are skipped. Space is freed only when the Trash is emptied, and cloned or shared files may free less."
+  },
+  {
+    "source": "我已核实用途，确认将这些文件移到废纸篓",
+    "english": "I have checked what these files are for and want to move them to the Trash"
+  },
+  {
+    "source": "清理记录文件无法读取，也无法另存。已暂停保存新的清理记录，以免覆盖原文件。",
+    "english": "The cleanup history file cannot be read or set aside. Saving new cleanup records is paused so the original file is not overwritten."
+  },
+  {
+    "source": "清理记录文件无法读取，已另存为 {0}，新的记录会从现在开始保存。",
+    "english": "The cleanup history file could not be read and was set aside as {0}. New records are saved from now on."
+  },
+  {
+    "source": "清理记录文件无法读取，已暂停保存，以免覆盖原文件。",
+    "english": "The cleanup history file cannot be read. Saving is paused so the original file is not overwritten."
+  },
+  {
+    "source": "启动磁盘只剩 {0}。打开轻扫查看哪些内容可以清理。",
+    "english": "Only {0} left on the startup disk. Open Stowfin to see what can be cleaned up."
+  },
+  {
+    "source": "过去 {0} 天多用了 {1}，主要来自 {2}",
+    "english": "Usage grew by {1} in the last {0} days, mostly from {2}"
+  },
+  {
+    "source": "查看全部清理规则",
+    "english": "View All Cleanup Rules"
+  },
+  {
+    "source": "复制诊断信息",
+    "english": "Copy Diagnostics"
+  },
+  {
+    "source": "诊断信息已复制。其中不含文件名和路径，可直接粘贴到 GitHub Issue。",
+    "english": "Diagnostics copied. They contain no file names or paths and can be pasted into a GitHub issue."
+  },
+  {
+    "source": "项目生成的编译中间文件，可重建；清理后下次需要完整重新编译。",
+    "english": "Build intermediates generated by the project. They can be rebuilt; the next build will be a full rebuild."
+  },
+  {
+    "source": "Spotify 播放缓存",
+    "english": "Spotify playback cache"
+  },
+  {
+    "source": "在线播放时缓存的音频；之后播放会重新下载。不包含离线下载的歌曲。",
+    "english": "Audio cached while streaming; it downloads again when played. Songs downloaded for offline listening are not included."
+  },
+  {
+    "source": " 仅匹配 Caches/com.spotify.client/Data；离线下载位于 Application Support，不在扫描范围。",
+    "english": " Only Caches/com.spotify.client/Data is matched; offline downloads live in Application Support and are not scanned."
+  },
+  {
+    "source": " Spotify 正在运行，清理前会自动退出。",
+    "english": " Spotify is running and will be quit before cleanup."
+  },
+  {
+    "source": " 清理前会检查 Spotify 是否已退出。",
+    "english": " Spotify's exit state will be checked before cleanup."
   }
 ]

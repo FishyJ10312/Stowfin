@@ -43,8 +43,8 @@ struct GrowthHistory {
   }
   static func changes(from old: GrowthSnapshot, to new: GrowthSnapshot) -> [GrowthChange] {
     guard old.coverage == new.coverage else { return [] }
-    let a = Dictionary(uniqueKeysWithValues: old.values.map { ($0.id, $0) })
-    let b = Dictionary(uniqueKeysWithValues: new.values.map { ($0.id, $0) })
+    let a = Dictionary(old.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let b = Dictionary(new.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     return Set(a.keys).union(b.keys).map { id in
       GrowthChange(
         id: id, title: b[id]?.title ?? a[id]!.title, before: a[id]?.bytes ?? 0,

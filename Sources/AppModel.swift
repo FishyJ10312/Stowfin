@@ -3,16 +3,16 @@ import AppKit
 import Combine
 
 enum AppSection: String, CaseIterable {
-    case overview = "我的 Mac", results = "清理", storage = "空间分析", memory = "内存", history = "清理记录", tools = "工具"
+    case overview = "我的 Mac", results = "清理", storage = "空间分析", history = "清理记录", tools = "工具"
     var icon: String {
-        switch self { case .overview: return "square.grid.2x2"; case .results: return "tray.full"; case .storage: return "chart.bar.xaxis"; case .memory: return "memorychip"; case .history: return "clock.arrow.circlepath"; case .tools:return "square.grid.3x3" }
+        switch self { case .overview: return "square.grid.2x2"; case .results: return "tray.full"; case .storage: return "chart.bar.xaxis"; case .history: return "clock.arrow.circlepath"; case .tools:return "square.grid.3x3" }
     }
 }
 enum ResultPresentation: String, CaseIterable { case groups = "按用途", files = "全部文件" }
 enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "最早修改", leastUsed = "最久未用", name = "文件名称" }
 
 @MainActor final class AppModel: ObservableObject {
-    @Published var section: AppSection = .overview
+    @Published var section: AppSection = .overview { didSet { if section == .history && oldValue != .history { refresh() } } }
     @Published var historyOnlyRecoverable = false
     @Published var snapshot = SystemSnapshot()
     @Published var scanning = false
@@ -117,7 +117,6 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     private var manualCleanupConsent: ManualCleanupConsent?
     @Published var showingIssues = false
     @Published var showingIgnored = false
-    @Published var showingMemoryDetails = false
     @Published var showingStorageIssues = false
     @Published var message: String?
     @Published var history: [TrashRecord] = []
@@ -133,6 +132,10 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     private var cancellation: ScanCancellation?
     var auditCancellation: ScanCancellation?
     private var timer: Timer?
+    /// An unreadable history file could not be moved aside; saving would overwrite it.
+    private(set) var savedRecordsBlocked = false
+    /// When restore availability was last checked for every record.
+    private var recordsCheckedAt: Date?
     private var lastRoots: [URL] = []
     private var lastMinimum: Int64 = 1_000_000
     let workbench:WorkbenchModel
@@ -155,8 +158,11 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         reportURL = support.appendingPathComponent("last-scan.json")
         catalogURL = support.appendingPathComponent("cleanup-catalog.sqlite")
         storageIndexURL = support.appendingPathComponent("storage-index.sqlite")
-        if let data = try? Data(contentsOf: historyURL), let records = try? JSONDecoder().decode([TrashRecord].self, from: data) { history = records }
-        if let data = try? Data(contentsOf: receiptsURL), let receipts = try? JSONDecoder().decode([CleanupReceipt].self, from: data) { cleanupReceipts = receipts }
+        let savedHistory = SavedList<TrashRecord>.load(historyURL), savedReceipts = SavedList<CleanupReceipt>.load(receiptsURL)
+        history = savedHistory.values; cleanupReceipts = savedReceipts.values
+        savedRecordsBlocked = savedHistory.blocked || savedReceipts.blocked
+        if savedRecordsBlocked { message = "清理记录文件无法读取，也无法另存。已暂停保存新的清理记录，以免覆盖原文件。" }
+        else if let preserved = savedHistory.preserved ?? savedReceipts.preserved { message = "清理记录文件无法读取，已另存为 \(preserved.lastPathComponent)，新的记录会从现在开始保存。" }
         var needsJournalCheck = false
         do {
             let journal = try CleanupOperationJournal(url: support.appendingPathComponent("cleanup-operations.sqlite"),checkpoint:cleanupJournalCheckpoint)
@@ -178,7 +184,7 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
             }
         }
         refresh()
-        if startTimer { timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } } }
+        if startTimer { timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in Task { @MainActor in self?.timedRefresh() } } }
         if needsJournalCheck { reconcileCleanupOperations() }
         if startTimer { measureTrash(records: history) }
     }
@@ -297,15 +303,34 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         selected.formUnion(accepted)
         if rejected > 0 { message = "有 \(rejected) 项已变化或无法访问，未选中；请重新扫描。" }
     }
-    func refresh() {
+    func refresh() { refresh(checkingRecords: true) }
+    /// Restore availability for every record is checked on request, when Cleanup History is
+    /// open, or at most every few minutes; the system snapshot alone is cheap.
+    static let recordCheckInterval: TimeInterval = 300
+    /// The 15-second timer samples only while a window is on screen or the menu bar monitor needs it.
+    static func shouldSampleOnTimer(windowVisible: Bool, menuMonitor: Bool) -> Bool { windowVisible || menuMonitor }
+    static func recordsCheckDue(lastChecked: Date?, now: Date = Date(), showingHistory: Bool) -> Bool {
+        showingHistory || lastChecked.map { now.timeIntervalSince($0) >= recordCheckInterval } ?? true
+    }
+    private func timedRefresh() {
+        let visible = NSApplication.shared.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        guard Self.shouldSampleOnTimer(windowVisible: visible, menuMonitor: workbench.menuEnabled || SpaceAlertCenter.shared.enabled) else { return }
+        refresh(checkingRecords: visible && Self.recordsCheckDue(lastChecked: recordsCheckedAt, showingHistory: section == .history))
+    }
+    func refresh(checkingRecords: Bool) {
         guard !sampling else { return }
         sampling = true
-        let records = history, policy = self.policy
+        let records = checkingRecords ? history : nil, policy = self.policy, processes = workbench.menuEnabled
+        if checkingRecords { recordsCheckedAt = Date() }
         DispatchQueue.global(qos: .utility).async {
-            let snapshot = autoreleasepool { SystemSnapshot.sample() }
-            let states = Dictionary(uniqueKeysWithValues: records.map { ($0.id, RestoreAvailability.check(record: $0, policy: policy)) })
-            DispatchQueue.main.async { self.snapshot = snapshot; self.workbench.recordMemory(snapshot); self.restoreStates = states; self.sampling = false }
+            let snapshot = autoreleasepool { SystemSnapshot.sample(includeProcesses: processes) }
+            let states = records.map { Self.restoreStates(for: $0, policy: policy) }
+            DispatchQueue.main.async { self.snapshot = snapshot; self.workbench.recordMemory(snapshot); SpaceAlertCenter.shared.consider(snapshot); if let states { self.restoreStates = states }; self.sampling = false }
         }
+    }
+    /// Duplicate record identifiers (for example from a hand-edited history file) keep the first result instead of trapping.
+    nonisolated static func restoreStates(for records: [TrashRecord], policy: SafetyPolicy) -> [UUID: RestoreAvailability] {
+        Dictionary(records.map { ($0.id, RestoreAvailability.check(record: $0, policy: policy)) }, uniquingKeysWith: { first, _ in first })
     }
     private func loadLastScan() {
         let adjacent = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("轻扫扫描结果.json")
@@ -389,6 +414,10 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     /// They stay in "需自行确认": selecting them is manual and needs the second confirmation.
     func unusedLargeFileScan() {
         startCleanupScan(ScanConfiguration(roots: personalRoots, label: "长期未用的大文件", minimumBytes: 100_000_000, unusedDays: 180))
+    }
+    /// Opens Tools → Project dependencies and looks for stale dependency folders.
+    func staleProjectScan() {
+        section = .tools; workbench.section = .dependencies; workbench.findDependencies()
     }
     func chooseFolder() {
         guard !busy else { return }
@@ -593,6 +622,22 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         manualCleanupConsent = nil; reviewConfirmed = false
     }
     func returnToReview() { resetManualConfirmation() }
+    /// Running applications that cleanup would quit before moving the reviewed files.
+    var reviewRunningBlockers: [CleanupBlocker] {
+        Self.runningBlockers(for: review, running: NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.compactMap { app in
+            app.bundleIdentifier.map { CleanupBlocker(id: $0, name: app.localizedName ?? $0) }
+        })
+    }
+    nonisolated static func runningBlockers(for items: [ScanItem], running: [CleanupBlocker]) -> [CleanupBlocker] {
+        let ids = Set(items.filter { $0.assessment.needsClosedApps }.flatMap { $0.assessment.blockingAppIDs })
+        var seen = Set<String>()
+        return running.filter { ids.contains($0.id) && seen.insert($0.id).inserted }
+    }
+    /// Leaves files that need a running application out of this cleanup instead of quitting it.
+    func skipItemsNeedingRunningApps() {
+        let ids = Set(reviewRunningBlockers.map(\.id))
+        for item in review where !ids.isDisjoint(with: item.assessment.blockingAppIDs) { removeReviewedItem(item) }
+    }
     func removeReviewedItem(_ item: ScanItem) {
         review.removeAll { $0.id == item.id }; selected.remove(item.id);workbench.unselect([item.id])
     }
@@ -712,6 +757,7 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     }
     func restorableRecords(in batch: CleanupHistoryBatch) -> [TrashRecord] { batch.records.filter { restoreStates[$0.id] == .available } }
     private func saveHistory() -> String? {
+        if savedRecordsBlocked { return "清理记录文件无法读取，已暂停保存，以免覆盖原文件。" }
         do { try FileManager.default.createDirectory(at: historyURL.deletingLastPathComponent(), withIntermediateDirectories: true); try JSONEncoder().encode(history).write(to: historyURL, options: .atomic); try JSONEncoder().encode(cleanupReceipts).write(to: receiptsURL, options: .atomic); return cleanupJournalFailure }
         catch { return error.localizedDescription }
     }
@@ -749,7 +795,7 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
                 _=saveHistory()
                 // A crash may have interrupted index updates as well as JSON summary writes.
                 refreshReconciledStorage()
-                restoreStates=Dictionary(uniqueKeysWithValues:history.map{($0.id,RestoreAvailability.check(record:$0,policy:policy))})
+                restoreStates=Self.restoreStates(for:history,policy:policy);recordsCheckedAt=Date()
             }catch{cleanupJournalFailure=error.localizedDescription}
             reconcilingCleanup=false;refreshReconciledStorage();refresh()
         }
@@ -786,6 +832,29 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
                 }
             }
         }
+    }
+    /// Copies a short, path-free summary for bug reports: versions, access state and recent errors.
+    func copyDiagnostics() {
+        let text = Diagnostics.report(version: UpdateChecker.shared.displayCurrentVersion,
+                                      build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?",
+                                      fullDiskAccess: hasFullDiskAccess, scanLabel: scannedAt == nil ? nil : (["常用位置", "大文件", "长期未用的大文件"].contains(scanLabel) ? scanLabel : "指定文件夹"),
+                                      itemCount: items.count, historyCount: history.count,
+                                      issues: cleanupJournalIssues + [cleanupJournalFailure, message].compactMap { $0 }, home: home.path)
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+        message = "诊断信息已复制。其中不含文件名和路径，可直接粘贴到 GitHub Issue。"
+    }
+    /// First launch shows a short guide once: what Stowfin does and does not do, file access, first scan.
+    static let onboardingKey = "QingSweep.onboardingCompleted"
+    @Published var showingOnboarding = false
+    /// Only the installed app shows it; native interface harnesses host ContentView in a plain executable.
+    func showOnboardingIfNeeded(defaults: UserDefaults = .standard, isApplicationBundle: Bool = Bundle.main.bundleURL.pathExtension == "app") {
+        if isApplicationBundle && !defaults.bool(forKey: Self.onboardingKey) && history.isEmpty && scannedAt == nil { showingOnboarding = true }
+    }
+    /// Reading the home Trash needs Full Disk Access, the same check cleanup relies on.
+    var hasFullDiskAccess: Bool { (try? FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent(".Trash").path)) != nil }
+    func finishOnboarding(scan: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: Self.onboardingKey); showingOnboarding = false
+        if scan && !busy { smartScan(); section = .results }
     }
     func openActivityMonitor() { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")) }
 }

@@ -21,6 +21,15 @@
 - **检查更新。** 侧栏版本号下方可以手动检查 GitHub 上的新版本；「每天自动检查更新」默认关闭。只读取公开的发布列表，不发送本机或文件信息，也不会自动下载或安装。详见[隐私说明](PRIVACY.zh-CN.md)。  
   **Update check.** Check GitHub for a newer release from below the version number in the sidebar; "Check for updates daily" is off by default. Only the public release list is read, nothing about your Mac or files is sent, and nothing is downloaded or installed automatically. See the [privacy notes](PRIVACY.en.md).
 
+- **更稳的清理记录。** 清理历史或批次摘要无法读取时，会改名保留原文件，不再被覆盖清空；Beta 版本也会收到同版本正式版的更新提示。后台每 15 秒的刷新只在窗口可见或需要时运行。  
+  **Safer cleanup records.** Unreadable cleanup history or receipts are kept aside under a dated name instead of being overwritten, Beta builds are offered the final release of their own version, and the 15-second refresh runs only when it is needed.
+- **更简单的开始方式。** 首次启动有一次性引导（能做什么、不做什么、完全磁盘访问检查）；「我的 Mac」只保留一个「开始扫描」，其他范围放在「更多扫描选项」。支持深色模式，最小窗口改为 980×600。复核清单会列出将被退出的应用，并可跳过它们的文件。  
+  **An easier start.** A one-time first-run guide (what Stowfin does and never does, a Full Disk Access check), one "Start scan" on My Mac with narrower scans under "More scan options", dark mode, a 980×600 minimum window, and a review that lists apps cleanup would quit and can skip their files.
+- **看懂「系统数据」。** 「我的 Mac」新增只读的系统数据说明：可清除空间、Time Machine 本地快照、交换文件、iPhone/iPad 备份、Xcode DeviceSupport 与 Archives、模拟器设备、Docker，并说明各自在哪里处理。工具中新增只读的「依赖目录」页，列出长期未动项目里的 node_modules、Rust target、Python 虚拟环境等，附重建命令。  
+  **System Data explained.** A read-only System Data card on My Mac covers purgeable space, Time Machine local snapshots, swap, iPhone/iPad backups, Xcode DeviceSupport and Archives, simulator devices and Docker, with where to handle each. Tools adds a read-only Dependencies page for node_modules, Rust target, Python venvs and similar folders in projects untouched for months, with rebuild commands.
+- **其他。** 可选的低空间提醒与 7 天增长摘要；Spotify 流媒体缓存规则；内存页并入菜单栏监视器；帮助菜单可复制不含路径的诊断信息；[全部清理规则](RULES.zh-CN.md) / [All cleanup rules](RULES.en.md) 逐条列出位置、结构、影响与来源。  
+  **Also.** Optional low-space notifications and a 7-day growth summary, a Spotify streaming cache rule, the Memory page folded into the menu bar monitor, path-free diagnostics from the Help menu, and a full rules list.
+
 ## 验证 / Validation
 
 在 macOS 27.2 的 Apple 芯片 Mac 上完整运行 `check.sh`：25 组 955 项自动检查通过，包含 126 项真实终止进程后的中断恢复检查、62 项缓存白名单检查、35 项废纸篓占用 / 长期未用 / 检查更新检查，英文目录验证 894 条词条。所有文件操作只使用临时生成的文件，验收时没有启动应用。另一台 Mac 在默认安全设置下的首次启动、macOS 14 实机仍待验证。  
