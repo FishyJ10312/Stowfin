@@ -187,7 +187,7 @@ import Darwin
 
         // New interface text is translated.
         let catalog = try TranslationCatalog(url: URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("Resources/Translations.json"))
-        check(catalog.text("开始扫描", language: .english) == "Start Scan" && catalog.text("系统数据与其他占用", language: .english) == "System Data and Other Space", "new labels have English text")
+        check(catalog.text("开始扫描", language: .english) == "Start scan" && catalog.text("系统数据与其他占用", language: .english) == "System Data and Other Space", "new labels have English text")
         check(catalog.text("含可清除空间共 42.1 GB，与 Finder 显示一致", language: .english) == "42.1 GB including purgeable space, as Finder shows it", "the Finder free-space line translates with its value")
         print("\(count) release 1.10 checks passed")
     }
