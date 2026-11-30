@@ -1,0 +1,44 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    # Apple Silicon runner, matching the arm64-only build.
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$latest"
+          xcrun swiftc --version
+      - name: Build and verify the signature
+        run: |
+          zsh build.sh .build/ci-output
+          codesign --verify --deep --strict ".build/ci-output/轻扫.app"
+      - name: Run automated checks
+        # Groups that move real files to ~/.Trash need Full Disk Access, which a hosted
+        # runner may not grant; they still run on the release Mac before every release.
+        env:
+          STOWFIN_SKIP_GROUPS: ${{ vars.STOWFIN_CI_SKIP_GROUPS }}
+        run: zsh check.sh
+      - name: Keep check logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-logs
+          path: .build/check-logs/
+          if-no-files-found: ignore
