@@ -71,6 +71,14 @@ enum KnownCacheLocations {
            line.range(of: #"(?:^|\s|/)(?:npm|npx|npm-cli\.js|npx-cli\.js)(?:\s|$)"#, options: .regularExpression) != nil {
             return ("cache-npm", "npm 安装任务")
         }
+        if rules.contains("cache-yarn"), ["node", "yarn"].contains(name),
+           line.range(of: #"(?:^|\s|/)(?:yarn|yarn\.js|yarn\.cjs)(?:\s|$)"#, options: .regularExpression) != nil {
+            return ("cache-yarn", "Yarn 安装任务")
+        }
+        if rules.contains("cache-cocoapods"), ["ruby", "pod"].contains(name),
+           line.range(of: #"(?:^|\s|/)pod(?:\s|$)"#, options: .regularExpression) != nil {
+            return ("cache-cocoapods", "CocoaPods 安装任务")
+        }
         if rules.contains("cache-cargo"), name == "cargo" || name.hasPrefix("cargo-") || name == "rustc" || name == "rustup" {
             return ("cache-cargo", "Cargo 编译任务")
         }

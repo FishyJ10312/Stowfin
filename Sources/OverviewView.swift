@@ -16,18 +16,18 @@ struct OverviewView: View {
                     if model.scanning || model.analyzing {
                         Button(L("停止扫描"), action: model.stopSmartScan).buttonStyle(SweepOutlineButton())
                     } else {
-                        Button(L(model.scannedAt == nil ? "扫描常用位置" : "重新扫描")) {
-                            if model.scannedAt == nil { model.quickScan() } else { model.rescan() }
-                            model.section = .results
+                        // One primary scan refreshes both Cleanup and Storage; narrower scans live in the menu.
+                        Button(L(model.scannedAt == nil ? "开始扫描" : "重新扫描")) {
+                            model.smartScan(); model.section = .results
                         }.buttonStyle(SweepPrimaryButton()).disabled(model.busy)
                         Menu {
-                            Button(L("扫描常用位置")) { model.quickScan(); model.section = .results }
-                            Button(L("扫描空间与清理项"), action: model.smartScan)
+                            Button(L("只扫描常用位置（较快）")) { model.quickScan(); model.section = .results }
                             Divider()
                             Button(L("查找大文件")) { model.personalScan(); model.section = .results }
                             Button(L("查找长期未用的大文件")) { model.unusedLargeFileScan(); model.section = .results }
+                            Button(L("查找长期未动项目的依赖目录"), action: model.staleProjectScan)
                             Button(L("选择文件夹"), action: model.chooseFolder)
-                        } label: { Text(L("范围")) }.disabled(model.busy)
+                        } label: { Text(L("更多扫描方式")) }.fixedSize().disabled(model.busy)
                     }
                 }
                 HStack(alignment: .top, spacing: 20) {
@@ -35,15 +35,10 @@ struct OverviewView: View {
                     storageLedger.frame(width: 240, alignment: .topLeading).padding(20).sweepCard()
                 }
                 cleanupLedger
+                SystemDataView()
                 HStack(spacing: 24) {
-                    Button { model.section = .memory } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "memorychip")
-                            Text(L("内存")); Text(L(formatBytes(model.snapshot.memoryUsed))).monospacedDigit()
-                            Text(L(model.snapshot.pressureLabel)).foregroundStyle(SweepStyle.secondary)
-                            Image(systemName: "arrow.up.right").font(.system(size: 10))
-                        }
-                    }.buttonStyle(.plain)
+                    Toggle(L("菜单栏显示可用空间与内存压力"), isOn: $model.workbench.menuEnabled).toggleStyle(.switch).controlSize(.small)
+                    SpaceAlertToggle()
                     Spacer()
                     Button { model.section = .history } label: {
                         Label(L("清理记录 · \(model.recoverable.count) 项可恢复"), systemImage: "clock.arrow.circlepath")
@@ -64,6 +59,11 @@ struct OverviewView: View {
                     Text(L("总容量")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
                     Text(L(formatBytes(model.snapshot.diskTotal))).font(.system(size: 16, design: .monospaced))
                 }.padding(.bottom, 8)
+            }
+            if model.snapshot.diskPurgeable > 0 {
+                Text(L("含可清除空间共 " + formatBytes(model.snapshot.diskAvailableIncludingPurgeable ?? model.snapshot.diskFree) + "，与 Finder 显示一致"))
+                    .font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                    .help(L("可清除空间是 macOS 在需要时自动释放的部分，例如本地快照和可移除的 iCloud 文件。这里的可用空间只算现在就能用的。"))
             }
             CapacityRuler(used: usedRatio)
             HStack(spacing: 8) {
@@ -132,5 +132,53 @@ struct OverviewView: View {
             } label: { Label(L("查看空间分析"), systemImage: "arrow.right") }.buttonStyle(SweepOutlineButton())
             
         }
+    }
+}
+
+struct SpaceAlertToggle: View {
+    @ObservedObject private var alerts = SpaceAlertCenter.shared
+    var body: some View {
+        Toggle(L("可用空间低于 20 GB 时提醒"), isOn: $alerts.enabled).toggleStyle(.switch).controlSize(.small)
+            .help(L("轻扫运行时每天最多提醒一次；关闭窗口后需开启菜单栏显示才会继续检查。"))
+    }
+}
+
+/// What sits under "System Data" and other space the cleanup list does not touch. Read-only.
+struct SystemDataView: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        let tools = model.workbench
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(L("系统数据与其他占用")).font(.system(size: 17, weight: .semibold))
+                Spacer()
+                if tools.checkingSystemData { ProgressView().controlSize(.small) }
+                else { Button(L(tools.systemData == nil ? "检查" : "重新检查")) { tools.checkSystemData(model.snapshot) }.buttonStyle(SweepOutlineButton()) }
+            }
+            if let summary = tools.weeklyGrowthSummary {
+                Label(L(summary), systemImage: "chart.line.uptrend.xyaxis").font(.system(size: 13)).foregroundStyle(SweepStyle.warning)
+            }
+            if let entries = tools.systemData {
+                if entries.isEmpty {
+                    Text(L("没有发现本地快照、设备备份或开发工具的大块占用。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                }
+                ForEach(entries) { entry in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L(entry.title)).font(.system(size: 13, weight: .medium))
+                            Text(L(entry.detail)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                            Text(L(entry.guidance)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        if let bytes = entry.bytes { Text(L((entry.complete ? "" : "至少 ") + formatBytes(bytes))).font(.system(size: 13, design: .monospaced)) }
+                        if let url = entry.location { Button { model.reveal(url) } label: { Image(systemName: "magnifyingglass") }.buttonStyle(.borderless).help(L("在访达中显示")).accessibilityLabel(L("在访达中显示")) }
+                    }
+                    Divider()
+                }
+                Text(L("轻扫只解释这些占用，不会替你删除；请按说明在对应的应用或系统设置中处理。")).font(.system(size: 11)).foregroundStyle(SweepStyle.secondary)
+            } else {
+                Text(L("解释「系统数据」里常见的大块占用：本地快照、可清除空间、设备备份、Xcode 与 Docker。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+            }
+        }.padding(20).sweepCard()
     }
 }

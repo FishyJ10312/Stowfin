@@ -9,9 +9,13 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
   case applications = "应用"
   case duplicates = "重复文件"
   case archive = "归档"
+  case dependencies = "项目依赖"
   case startup = "启动项"
   case tasks = "任务"
   var id: String { rawValue }
+  /// Tabs shown in Tools. Startup items have nothing to do with disk space and stay reachable
+  /// only from a task that opened them.
+  static let visible: [WorkbenchSection] = [.applications, .duplicates, .dependencies, .growth, .resolve, .archive, .tasks]
   var icon: String {
     switch self {
     case .resolve: return "film.stack"
@@ -19,6 +23,7 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     case .applications: return "app.badge"
     case .duplicates: return "square.on.square"
     case .archive: return "externaldrive"
+    case .dependencies: return "shippingbox"
     case .startup: return "power"
     case .tasks: return "list.bullet.rectangle"
     }
@@ -27,7 +32,15 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
 @MainActor final class WorkbenchModel: ObservableObject {
   let home: URL
   let support: URL
-  @Published var section: WorkbenchSection = .resolve
+  @Published var section: WorkbenchSection = .applications
+  /// Read-only space explainers; see SpaceInsights.swift.
+  @Published private(set) var systemData: [SystemDataEntry]? = nil
+  @Published private(set) var checkingSystemData = false
+  @Published private(set) var dependencies: [StaleDependency]? = nil
+  @Published private(set) var dependenciesComplete = true
+  @Published private(set) var findingDependencies = false
+  @Published var dependencyDays = 90
+  private var insightCancellation: ScanCancellation?
   @Published var busy = false
   @Published var progress = ""
   @Published var progressData = OperationProgress(phase: "准备")
@@ -517,6 +530,34 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     }
   }
   func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
+  func checkSystemData(_ snapshot: SystemSnapshot) {
+    guard !checkingSystemData else { return }
+    checkingSystemData = true
+    let home = self.home
+    DispatchQueue.global(qos: .utility).async {
+      let entries = SystemDataReport.collect(home: home, snapshot: snapshot)
+      DispatchQueue.main.async { self.systemData = entries; self.checkingSystemData = false }
+    }
+  }
+  func findDependencies() {
+    guard !findingDependencies else { return }
+    findingDependencies = true
+    let home = self.home, days = dependencyDays, token = ScanCancellation()
+    insightCancellation = token
+    DispatchQueue.global(qos: .utility).async {
+      let result = StaleDependencyFinder.find(home: home, unusedDays: days, cancellation: token)
+      DispatchQueue.main.async {
+        self.dependencies = result.items; self.dependenciesComplete = result.complete; self.findingDependencies = false
+      }
+    }
+  }
+  func stopFindingDependencies() { insightCancellation?.cancel() }
+  /// "In the last 7 days usage grew by …", from the storage analyses already recorded.
+  var weeklyGrowthSummary: String? {
+    guard let pair = growth.comparison(days: 7) else { return nil }
+    let days = max(1, Int((pair.1.date.timeIntervalSince(pair.0.date) / 86_400).rounded()))
+    return SpaceAlerts.growthSummary(GrowthHistory.changes(from: pair.0, to: pair.1), days: days)
+  }
   func recordGrowth(_ snapshot: GrowthSnapshot, force: Bool = false) {
     if growth.snapshots.last?.date == snapshot.date
       && growth.snapshots.last?.coverage == snapshot.coverage

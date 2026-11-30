@@ -414,6 +414,11 @@ struct MemoryProcess: Identifiable {
 struct SystemSnapshot {
     var diskTotal: Int64 = 0
     var diskFree: Int64 = 0
+    /// What Finder and System Settings call "available": free space plus space macOS can
+    /// purge on demand (local snapshots, evictable iCloud files, caches). Nil when unknown.
+    var diskAvailableIncludingPurgeable: Int64? = nil
+    /// Space macOS can reclaim by itself; the difference between the two figures.
+    var diskPurgeable: Int64 { max(0, (diskAvailableIncludingPurgeable ?? diskFree) - diskFree) }
     var memoryTotal: Int64 = 0
     var memoryUsed: Int64 = 0
     var compressed: Int64 = 0
@@ -424,12 +429,17 @@ struct SystemSnapshot {
     var pressureLabel: String {
         switch pressure { case 1: return "正常"; case 2: return "偏高"; case 4: return "紧张"; default: return "未知" }
     }
-    static func sample() -> SystemSnapshot {
+    /// `includeProcesses` runs `ps`; only the menu bar monitor needs the per-app list.
+    static func sample(includeProcesses: Bool = true) -> SystemSnapshot {
         var snapshot = SystemSnapshot()
         var disk = statfs()
-        if statfs(FileManager.default.homeDirectoryForCurrentUser.path, &disk) == 0 {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        if statfs(home.path, &disk) == 0 {
             snapshot.diskTotal = Int64(disk.f_blocks) * Int64(disk.f_bsize)
             snapshot.diskFree = Int64(disk.f_bavail) * Int64(disk.f_bsize)
+        }
+        if let important = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, important > 0 {
+            snapshot.diskAvailableIncludingPurgeable = max(snapshot.diskFree, important)
         }
         snapshot.memoryTotal = Int64(ProcessInfo.processInfo.physicalMemory)
         var vm = vm_statistics64_data_t()
@@ -450,7 +460,7 @@ struct SystemSnapshot {
         var level: Int32 = 0
         var levelSize = MemoryLayout<Int32>.stride
         if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &levelSize, nil, 0) == 0 { snapshot.pressure = level }
-        snapshot.processes = sampleProcesses()
+        if includeProcesses { snapshot.processes = sampleProcesses() }
         snapshot.timestamp = Date()
         return snapshot
     }

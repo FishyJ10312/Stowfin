@@ -13,6 +13,10 @@ import AppKit
             .commands {
                 CommandGroup(replacing: .newItem) {}
                 CommandGroup(after: .appInfo) { Button(L("检查更新…")) { UpdateChecker.shared.check() } }
+                CommandGroup(replacing: .help) {
+                    Button(L("查看全部清理规则")) { NSWorkspace.shared.open(Diagnostics.rulesURL) }
+                    Button(L("复制诊断信息")) { model.copyDiagnostics() }
+                }
                 CommandMenu(L("扫描")) {
                     Button(L("重新扫描"), action: model.rescan).keyboardShortcut("r", modifiers: .command).disabled(model.busy)
                     Button(L("扫描个人大文件"), action: model.personalScan).disabled(model.busy)

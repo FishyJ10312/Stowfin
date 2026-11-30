@@ -16,7 +16,7 @@ struct WorkbenchPanels: View {
       }
       if tools.busy{ToolProgressView(tools:tools)}
       HStack(spacing: 8) {
-        ForEach(WorkbenchSection.allCases) { section in
+        ForEach(WorkbenchSection.visible) { section in
           Button {
             tools.section = section
           } label: {
@@ -36,6 +36,7 @@ struct WorkbenchPanels: View {
         case .applications: applications
         case .duplicates: duplicates
         case .archive: archive
+        case .dependencies: DependencyToolView(tools: tools)
         case .startup: startup
         case .tasks:ToolTasksView(tools:tools)
         }
@@ -606,5 +607,56 @@ struct ManagedReviewView: View {
         ).disabled(!tools.managedAcknowledged || tools.managedReview.isEmpty || model.busy)
       }
     }.padding(28).frame(width: 720).background(SweepStyle.background)
+  }
+}
+
+/// Dependency and build folders in projects untouched for a while. They can be rebuilt with the
+/// command shown, so they are listed with their size; the source tree itself is never listed.
+struct DependencyToolView: View {
+  @EnvironmentObject var model: AppModel
+  @ObservedObject var tools: WorkbenchModel
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text(L("长期未动项目的依赖目录")).font(.system(size: 21, weight: .semibold))
+        Spacer()
+        Picker(L("未修改时间"), selection: $tools.dependencyDays) {
+          ForEach([90, 180, 365], id: \.self) { Text(L(FileActivity.title(days: $0))).tag($0) }
+        }.labelsHidden().frame(width: 150)
+        if tools.findingDependencies {
+          Button(L("停止"), action: tools.stopFindingDependencies).buttonStyle(SweepOutlineButton())
+        } else {
+          Button(L(tools.dependencies == nil ? "开始查找" : "重新查找"), action: tools.findDependencies).buttonStyle(SweepPrimaryButton())
+        }
+      }
+      Text(L("在开发者、文稿、桌面等常见位置查找 node_modules、Rust target、Python 虚拟环境、Pods 等可重建目录。只列出项目本身在所选时间内没有改动的。"))
+        .font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+      if tools.findingDependencies { ProgressView().controlSize(.small) }
+      if let items = tools.dependencies {
+        HStack {
+          Text(L("\(items.count) 个目录 · " + formatBytes(items.reduce(0) { $0 + $1.bytes }))).font(.system(size: 13, weight: .medium))
+          if !tools.dependenciesComplete { Text(L("部分结果")).font(.system(size: 12)).foregroundStyle(SweepStyle.warning) }
+        }
+        ScrollView {
+          LazyVStack(spacing: 0) {
+            ForEach(items) { item in
+              HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                  Text(verbatim: item.project.lastPathComponent + " / " + item.folder.lastPathComponent).font(.system(size: 13, weight: .medium))
+                  Text(L(item.kind + " · 项目最近修改于 " + item.projectActivity.formatted(date: .abbreviated, time: .omitted))).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                  Text(L("需要时重新生成：") + item.rebuild).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).textSelection(.enabled)
+                  Text(verbatim: item.folder.path).font(.system(size: 11)).foregroundStyle(SweepStyle.secondary).textSelection(.enabled)
+                }
+                Spacer(minLength: 12)
+                Text(L((item.complete ? "" : "至少 ") + formatBytes(item.bytes))).font(.system(size: 13, design: .monospaced))
+                Button { model.reveal(item.folder) } label: { Image(systemName: "magnifyingglass") }.buttonStyle(.borderless).help(L("在访达中显示")).accessibilityLabel(L("在访达中显示"))
+              }.padding(12)
+              Divider()
+            }
+          }
+        }.sweepCard()
+        Text(L("确认项目不再需要这些目录后，可在访达中移到废纸篓；需要时用上面的命令重新生成。")).font(.system(size: 11)).foregroundStyle(SweepStyle.secondary)
+      }
+    }
   }
 }

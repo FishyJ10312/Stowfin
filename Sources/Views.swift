@@ -31,7 +31,7 @@ struct ContentView: View {
                         ForEach(InterfaceLanguage.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
                     }.labelsHidden().pickerStyle(.menu).frame(width: 124).disabled(model.mutating || model.workbench.busy || model.showingReview || model.workbench.showingManagedReview).accessibilityLabel(L("语言"))
                     Button { model.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.borderless).help(L("刷新状态")).disabled(model.sampling)
+                        .buttonStyle(.borderless).help(L("刷新状态")).accessibilityLabel(L("刷新状态")).disabled(model.sampling)
                 }.font(.system(size: 12)).padding(.horizontal, 28).frame(height: 44)
                 Divider()
                 if model.cleanupJournalFailure != nil && model.section != .history {
@@ -42,16 +42,16 @@ struct ContentView: View {
                     case .overview: OverviewView()
                     case .results: ResultsView()
                     case .storage: StorageView()
-                    case .memory: MemoryView()
                     case .history: HistoryView()
                     case .tools: WorkbenchView()
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }.frame(minWidth: 1120, minHeight: 640).background(SweepStyle.background).tint(SweepStyle.accent).preferredColorScheme(.light)
+        }.frame(minWidth: 980, minHeight: 600).background(SweepStyle.background).tint(SweepStyle.accent)
         .id(language.choice)
         .onChange(of: language.choice) { model.workbench.refreshMemoryMenu(model.snapshot); model.scheduleStorageQuery() }
-        .onAppear { let open=openWindow; model.workbench.openMainWindow={open(id:"main")}; updates.checkAutomaticallyIfDue() }
+        .onAppear { let open=openWindow; model.workbench.openMainWindow={open(id:"main")}; updates.checkAutomaticallyIfDue(); model.showOnboardingIfNeeded() }
+        .sheet(isPresented: $model.showingOnboarding) { OnboardingView() }
         .alert(L("检查更新"), isPresented: $updates.showingResult) {
             if updates.availableRelease != nil { Button(L("前往发布页")) { updates.openRelease() } }
             Button(L("完成"), role: .cancel) {}
@@ -159,7 +159,9 @@ struct ReviewView: View {
                 }}.frame(height:340).sweepCard()
             }
             if let error=model.reviewRetentionError{Text(Localization.error(error)).font(.system(size:12)).foregroundStyle(SweepStyle.warning)}
-            Text(L("移到废纸篓后可恢复；相关应用未退出或文件仍被占用时跳过。")).font(.system(size:12)).foregroundStyle(SweepStyle.secondary)
+            let blockers=model.reviewRunningBlockers
+            if !blockers.isEmpty{HStack(spacing:12){Label(L("将先退出：")+blockers.map(\.name).joined(separator:"、"),systemImage:"xmark.app").font(.system(size:12)).foregroundStyle(SweepStyle.warning);Spacer();Button(L("跳过这些应用的文件"),action:model.skipItemsNeedingRunningApps).buttonStyle(SweepOutlineButton())}}
+            Text(L("移到废纸篓后可恢复；相关应用未退出或文件仍被占用时跳过。清空废纸篓后才会释放空间，克隆或共享的文件实际释放可能更少。")).font(.system(size:12)).foregroundStyle(SweepStyle.secondary)
             HStack{Button(L("返回")){model.showingReview=false}.keyboardShortcut(.cancelAction);Spacer();Text(L("\(model.review.count) 个文件")).font(.system(size:12)).foregroundStyle(SweepStyle.secondary);Button(L(model.manualReviewItems.isEmpty ? "移到废纸篓":"继续确认"),action:model.requestReviewedMove).buttonStyle(SweepPrimaryButton()).disabled(!model.canProceedWithReview)}
         }.padding(24).frame(width:900).background(SweepStyle.background)
     }
@@ -194,7 +196,7 @@ struct ManualConfirmationView: View {
             }.frame(height: 240).sweepCard()
             Text(L("确认后自动退出相关应用；如有未保存内容，会等待保存。未退出的应用所用文件会跳过。"))
                 .font(.system(size: 13)).foregroundStyle(SweepStyle.secondary)
-            Toggle(L("我已核实用途，确认删除这些文件"), isOn: $model.manualReviewAcknowledged)
+            Toggle(L("我已核实用途，确认将这些文件移到废纸篓"), isOn: $model.manualReviewAcknowledged)
                 .toggleStyle(.checkbox).font(.system(size: 13))
             HStack {
                 Button(L("返回复核"), action: model.returnToReview).keyboardShortcut(.cancelAction)
@@ -203,41 +205,6 @@ struct ManualConfirmationView: View {
                     .disabled(!model.manualReviewAcknowledged || !model.canProceedWithReview)
             }
         }.padding(28).frame(width: 680).background(SweepStyle.background)
-    }
-}
-
-struct MemoryView: View {
-    @EnvironmentObject var model: AppModel
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                HStack { Text(L("内存状态")).font(.system(size: 28, weight: .medium)); Spacer(); Button(L("活动监视器"), action: model.openActivityMonitor) }
-                HStack(spacing: 16) {
-                    metric("内存压力", model.snapshot.pressureLabel)
-                    metric("正在使用", formatBytes(model.snapshot.memoryUsed))
-                    metric("压缩内存", formatBytes(model.snapshot.compressed))
-                    metric("硬盘交换空间", formatBytes(model.snapshot.swap))
-                }
-                MemoryTrendView(tools:model.workbench,total:model.snapshot.memoryTotal)
-                HStack { Text(L("应用占用")).font(.system(size: 17, weight: .medium)); Spacer(); Button(L("统计说明")) { model.showingMemoryDetails.toggle() }.buttonStyle(.plain).foregroundStyle(SweepStyle.secondary) }
-                if model.showingMemoryDetails { Text(L("每 15 秒更新。按应用合计驻留内存，共享页可能重复统计；数值与活动监视器的统计口径不同。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true) }
-                VStack(spacing: 0) {
-                    ForEach(model.snapshot.processes) { process in
-                        HStack(spacing: 16) {
-                            Image(systemName: "app").foregroundStyle(SweepStyle.secondary).frame(width: 24)
-                            Text(process.name).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
-                            Spacer()
-                            if let delta=model.workbench.memoryTrend.delta(for:process.id){Text(L((delta>=0 ? "+":"−")+formatBytes(abs(delta)))).font(.system(size:12,design:.monospaced)).foregroundStyle(SweepStyle.secondary)}
-                            Text(L(formatBytes(process.bytes))).font(.system(size: 14, weight: .medium)).monospacedDigit()
-                        }.padding(16)
-                        if process.id != model.snapshot.processes.last?.id { Divider().padding(.leading, 56) }
-                    }
-                }.sweepCard()
-            }.padding(28)
-        }
-    }
-    private func metric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 16) { Text(L(title)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary); Text(L(value)).font(.system(size: 23, weight: .medium, design: .monospaced)).foregroundStyle(SweepStyle.accent) }.padding(20).frame(maxWidth: .infinity, alignment: .leading).sweepCard()
     }
 }
 
@@ -431,5 +398,43 @@ struct UpdateStatusView: View {
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .foregroundStyle(updates.availableRelease != nil ? Color(red: 0.88, green: 0.53, blue: 0.35) : .white.opacity(0.5))
             .help(L("只向 GitHub 查询公开的发布列表，不发送本机或文件信息；不会自动下载或安装。"))
+    }
+}
+
+/// Shown once on first launch: what Stowfin does and never does, file access, the first scan.
+struct OnboardingView: View {
+    @EnvironmentObject var model: AppModel
+    @SweepViewState private var access = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(L("欢迎使用轻扫")).font(.system(size: 26, weight: .medium))
+            VStack(alignment: .leading, spacing: 12) {
+                Label(L("清理只移到废纸篓，每一批都能在「清理记录」恢复。"), systemImage: "arrow.uturn.backward.circle")
+                Label(L("素材、照片和项目默认不勾选，删除前需要二次确认。"), systemImage: "person.crop.circle")
+                Label(L("每一项都写明识别依据和清理影响，不确定的不会推荐。"), systemImage: "doc.text.magnifyingglass")
+                Label(L("扫描和清理都在本机完成，不上传任何文件或路径。"), systemImage: "lock")
+            }.font(.system(size: 13))
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: access ? "checkmark.circle.fill" : "exclamationmark.circle").foregroundStyle(access ? CleanupScope.optional.color : SweepStyle.warning)
+                    Text(L(access ? "已获得完全磁盘访问" : "建议开启完全磁盘访问")).font(.system(size: 14, weight: .medium))
+                }
+                Text(L("用于读取缓存、日志和废纸篓。在系统设置 → 隐私与安全 → 完全磁盘访问中打开轻扫，回来后点「重新检查」。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+                if !access {
+                    HStack {
+                        Button(L("前往系统设置"), action: model.openCleanupScanAccessSettings).buttonStyle(SweepOutlineButton())
+                        Button(L("重新检查")) { access = model.hasFullDiskAccess }.buttonStyle(SweepOutlineButton())
+                    }
+                }
+            }
+            HStack {
+                Button(L("稍后")) { model.finishOnboarding(scan: false) }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(L("开始第一次扫描")) { model.finishOnboarding(scan: true) }.buttonStyle(SweepPrimaryButton()).keyboardShortcut(.defaultAction)
+            }
+        }.padding(28).frame(width: 520).background(SweepStyle.background)
+        .onAppear { access = model.hasFullDiskAccess }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in access = model.hasFullDiskAccess }
     }
 }

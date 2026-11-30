@@ -3,9 +3,9 @@ import AppKit
 import Combine
 
 enum AppSection: String, CaseIterable {
-    case overview = "我的 Mac", results = "清理", storage = "空间分析", memory = "内存", history = "清理记录", tools = "工具"
+    case overview = "我的 Mac", results = "清理", storage = "空间分析", history = "清理记录", tools = "工具"
     var icon: String {
-        switch self { case .overview: return "square.grid.2x2"; case .results: return "tray.full"; case .storage: return "chart.bar.xaxis"; case .memory: return "memorychip"; case .history: return "clock.arrow.circlepath"; case .tools:return "square.grid.3x3" }
+        switch self { case .overview: return "square.grid.2x2"; case .results: return "tray.full"; case .storage: return "chart.bar.xaxis"; case .history: return "clock.arrow.circlepath"; case .tools:return "square.grid.3x3" }
     }
 }
 enum ResultPresentation: String, CaseIterable { case groups = "按用途", files = "全部文件" }
@@ -117,7 +117,6 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     private var manualCleanupConsent: ManualCleanupConsent?
     @Published var showingIssues = false
     @Published var showingIgnored = false
-    @Published var showingMemoryDetails = false
     @Published var showingStorageIssues = false
     @Published var message: String?
     @Published var history: [TrashRecord] = []
@@ -315,18 +314,18 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     }
     private func timedRefresh() {
         let visible = NSApplication.shared.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
-        guard Self.shouldSampleOnTimer(windowVisible: visible, menuMonitor: workbench.menuEnabled) else { return }
+        guard Self.shouldSampleOnTimer(windowVisible: visible, menuMonitor: workbench.menuEnabled || SpaceAlertCenter.shared.enabled) else { return }
         refresh(checkingRecords: visible && Self.recordsCheckDue(lastChecked: recordsCheckedAt, showingHistory: section == .history))
     }
     func refresh(checkingRecords: Bool) {
         guard !sampling else { return }
         sampling = true
-        let records = checkingRecords ? history : nil, policy = self.policy
+        let records = checkingRecords ? history : nil, policy = self.policy, processes = workbench.menuEnabled
         if checkingRecords { recordsCheckedAt = Date() }
         DispatchQueue.global(qos: .utility).async {
-            let snapshot = autoreleasepool { SystemSnapshot.sample() }
+            let snapshot = autoreleasepool { SystemSnapshot.sample(includeProcesses: processes) }
             let states = records.map { Self.restoreStates(for: $0, policy: policy) }
-            DispatchQueue.main.async { self.snapshot = snapshot; self.workbench.recordMemory(snapshot); if let states { self.restoreStates = states }; self.sampling = false }
+            DispatchQueue.main.async { self.snapshot = snapshot; self.workbench.recordMemory(snapshot); SpaceAlertCenter.shared.consider(snapshot); if let states { self.restoreStates = states }; self.sampling = false }
         }
     }
     /// Duplicate record identifiers (for example from a hand-edited history file) keep the first result instead of trapping.
@@ -415,6 +414,10 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     /// They stay in "需自行确认": selecting them is manual and needs the second confirmation.
     func unusedLargeFileScan() {
         startCleanupScan(ScanConfiguration(roots: personalRoots, label: "长期未用的大文件", minimumBytes: 100_000_000, unusedDays: 180))
+    }
+    /// Opens Tools → Project dependencies and looks for stale dependency folders.
+    func staleProjectScan() {
+        section = .tools; workbench.section = .dependencies; workbench.findDependencies()
     }
     func chooseFolder() {
         guard !busy else { return }
@@ -619,6 +622,22 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         manualCleanupConsent = nil; reviewConfirmed = false
     }
     func returnToReview() { resetManualConfirmation() }
+    /// Running applications that cleanup would quit before moving the reviewed files.
+    var reviewRunningBlockers: [CleanupBlocker] {
+        Self.runningBlockers(for: review, running: NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.compactMap { app in
+            app.bundleIdentifier.map { CleanupBlocker(id: $0, name: app.localizedName ?? $0) }
+        })
+    }
+    nonisolated static func runningBlockers(for items: [ScanItem], running: [CleanupBlocker]) -> [CleanupBlocker] {
+        let ids = Set(items.filter { $0.assessment.needsClosedApps }.flatMap { $0.assessment.blockingAppIDs })
+        var seen = Set<String>()
+        return running.filter { ids.contains($0.id) && seen.insert($0.id).inserted }
+    }
+    /// Leaves files that need a running application out of this cleanup instead of quitting it.
+    func skipItemsNeedingRunningApps() {
+        let ids = Set(reviewRunningBlockers.map(\.id))
+        for item in review where !ids.isDisjoint(with: item.assessment.blockingAppIDs) { removeReviewedItem(item) }
+    }
     func removeReviewedItem(_ item: ScanItem) {
         review.removeAll { $0.id == item.id }; selected.remove(item.id);workbench.unselect([item.id])
     }
@@ -813,6 +832,28 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
                 }
             }
         }
+    }
+    /// Copies a short, path-free summary for bug reports: versions, access state and recent errors.
+    func copyDiagnostics() {
+        let text = Diagnostics.report(version: UpdateChecker.shared.displayCurrentVersion,
+                                      build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?",
+                                      fullDiskAccess: hasFullDiskAccess, scanLabel: scannedAt == nil ? nil : (["常用位置", "大文件", "长期未用的大文件"].contains(scanLabel) ? scanLabel : "指定文件夹"),
+                                      itemCount: items.count, historyCount: history.count,
+                                      issues: cleanupJournalIssues + [cleanupJournalFailure, message].compactMap { $0 }, home: home.path)
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+        message = "诊断信息已复制。其中不含文件名和路径，可直接粘贴到 GitHub Issue。"
+    }
+    /// First launch shows a short guide once: what Stowfin does and does not do, file access, first scan.
+    static let onboardingKey = "QingSweep.onboardingCompleted"
+    @Published var showingOnboarding = false
+    func showOnboardingIfNeeded(defaults: UserDefaults = .standard) {
+        if !defaults.bool(forKey: Self.onboardingKey) && history.isEmpty && scannedAt == nil { showingOnboarding = true }
+    }
+    /// Reading the home Trash needs Full Disk Access, the same check cleanup relies on.
+    var hasFullDiskAccess: Bool { (try? FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent(".Trash").path)) != nil }
+    func finishOnboarding(scan: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: Self.onboardingKey); showingOnboarding = false
+        if scan && !busy { smartScan(); section = .results }
     }
     func openActivityMonitor() { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")) }
 }
