@@ -8,6 +8,8 @@ struct ReleaseInfo: Equatable {
     let name: String
     let url: URL
     let prerelease: Bool
+    /// The release description as plain text, shortened. Empty when the release has none.
+    var notes: String = ""
     var displayVersion: String { version + (prerelease ? " Beta" : "") }
 }
 
@@ -39,6 +41,20 @@ enum UpdateCheck {
         let html_url: String
         let draft: Bool?
         let prerelease: Bool?
+        let body: String?
+    }
+    /// Release descriptions are Markdown; show them as plain text without heading and
+    /// emphasis marks. Links are never followed and nothing in the text is executed.
+    static func plainNotes(_ body: String?, limit: Int = 3000) -> String {
+        guard let body else { return "" }
+        let lines = body.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            var text = String(line)
+            if let range = text.range(of: #"^\s{0,3}#{1,6}\s+"#, options: .regularExpression) { text.removeSubrange(range) }
+            return text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        }
+        var text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.contains("\n\n\n") { text = text.replacingOccurrences(of: "\n\n\n", with: "\n\n") }
+        return text.count > limit ? String(text.prefix(limit)) + "…" : text
     }
     /// The highest published version in a Releases API response. Drafts and links outside
     /// this repository's release pages are ignored.
@@ -48,7 +64,7 @@ enum UpdateCheck {
             guard payload.draft != true, payload.html_url.hasPrefix(releasePagePrefix),
                   let url = URL(string: payload.html_url), url.scheme == "https", url.host == "github.com",
                   let version = version(fromTag: payload.tag_name) else { return nil }
-            return ReleaseInfo(tag: payload.tag_name, version: version, name: payload.name ?? payload.tag_name, url: url, prerelease: payload.prerelease == true)
+            return ReleaseInfo(tag: payload.tag_name, version: version, name: payload.name ?? payload.tag_name, url: url, prerelease: payload.prerelease == true, notes: plainNotes(payload.body))
         }.max { preferred($1, over: $0) }
     }
     /// The newer release, or nil when `current` is already the latest. A Beta build is also

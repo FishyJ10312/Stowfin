@@ -154,6 +154,7 @@ struct ModuleStat: View {
         }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             .background(color.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(0.20)))
+            .accessibilityElement(children: .combine)
     }
 }
 

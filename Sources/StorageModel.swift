@@ -17,7 +17,7 @@ extension AppModel {
     var storageHasMore: Bool { storageItems.count < storageTotalMatches }
     var displayedAppSummaries: [AppStorageSummary] {
         var candidates: [String: Int64] = [:]
-        for item in items where item.assessment.canBatchSelect && !preferences.isIgnored(item.url) {
+        for item in items where item.assessment.canBatchSelect && !preferences.isIgnored(item) {
             if let info = storageInfo, !info.roots.contains(where: { SafetyPolicy.within(item.url, $0.url) }) { continue }
             candidates[ownerResolver.cleanupOwner(item).id, default: 0] += item.bytes
         }
@@ -130,9 +130,10 @@ extension AppModel {
             message = "空间索引需要重建，请选择扫描范围"; return
         }
         if requestedRoots == nil && subtree == nil && remainingRoots == nil && storageInfo != nil && !storageIndexUnavailable {
+            quietStorageUpdate = false
             prepareIncrementalAnalysis(navigate: navigate, forceFull: full, recheckingCleanupRoots: recheckingCleanupRoots); return
         }
-        if !automatically { storageAutoContinue = true }
+        if !automatically { storageAutoContinue = true; quietStorageUpdate = false }
         if navigate { section = .storage }
         analyzing = true; storageProgress = StorageAuditProgress()
         let cancellation = ScanCancellation(); auditCancellation = cancellation
@@ -180,8 +181,9 @@ extension AppModel {
                         DispatchQueue.main.async { self.scheduleAutomaticStorageContinuation() }
                     } else if !result.cancelled && issues.contains(where: { $0.kind == .permission }) {
                         self.storageAccessStatus = "已扫描可读取位置；剩余位置请查看访问状态"
-                        self.showingStorageIssues = true
+                        if !self.quietStorageUpdate { self.showingStorageIssues = true }
                     }
+                    if result.cancelled || pending.isEmpty { self.quietStorageUpdate = false }
                 }
             } catch { let reason = error.localizedDescription; DispatchQueue.main.async { self.analyzing = false; self.auditCancellation = nil; self.message = reason; self.storageIndexUnavailable = self.storageInfo == nil } }
         }
@@ -208,11 +210,12 @@ extension AppModel {
                 let pending = try index.pendingRoots(), updated = try index.info()
                 DispatchQueue.main.async {
                     self.analyzing = false; self.auditCancellation = nil; self.storageInfo = updated; self.storagePendingRoots = pending
-                    guard !token.isCancelled && self.storageAutoContinue else { self.storageUpdateStatus = "更新已停止"; return }
-                    if pending.isEmpty { self.storageUpdateStatus = "没有需要更新的文件夹"; self.scheduleStorageQuery() }
+                    guard !token.isCancelled && self.storageAutoContinue else { self.storageUpdateStatus = "更新已停止"; self.quietStorageUpdate = false; return }
+                    // Nothing changed still counts as a reading for the growth timeline.
+                    if pending.isEmpty { self.storageUpdateStatus = "没有需要更新的文件夹"; self.scheduleStorageQuery(); self.captureGrowth(); self.quietStorageUpdate = false }
                     else { self.runStorageAnalysis(navigate: false, remainingRoots: pending, automatically: true) }
                 }
-            } catch { DispatchQueue.main.async { self.analyzing = false; self.auditCancellation = nil; self.message = error.localizedDescription } }
+            } catch { DispatchQueue.main.async { self.analyzing = false; self.auditCancellation = nil; if !self.quietStorageUpdate { self.message = error.localizedDescription }; self.quietStorageUpdate = false } }
         }
     }
     func scheduleStorageQuery() {

@@ -5,6 +5,8 @@ struct GrowthValue: Codable, Identifiable {
   let title: String
   let bytes: Int64
   let folder: URL?
+  /// True when part of this owner could not be read. Nil in records saved before 1.10.
+  var partial: Bool? = nil
 }
 struct GrowthSnapshot: Codable, Identifiable {
   let id: UUID
@@ -41,11 +43,30 @@ struct GrowthHistory {
       days == 0 ? comparable.last : comparable.last(where: { $0.date <= date }) ?? comparable.first
     return previous.map { ($0, newest) }
   }
+  /// The strict pair when one exists; otherwise the newest record against the latest earlier
+  /// one, whose changes are then limited to owners fully read both times.
+  func looseComparison(days: Int = 0) -> (GrowthSnapshot, GrowthSnapshot)? {
+    if let strict = comparison(days: days) { return strict }
+    guard let newest = snapshots.last else { return nil }
+    let earlier = Array(snapshots.dropLast())
+    guard !earlier.isEmpty else { return nil }
+    let date = newest.date.addingTimeInterval(-Double(days) * 86400)
+    let previous = days == 0 ? earlier.last : earlier.last(where: { $0.date <= date }) ?? earlier.first
+    return previous.map { ($0, newest) }
+  }
+  /// Same coverage compares every owner. Different coverage (a new permission or scope)
+  /// compares only owners that were completely read in both records, so newly readable
+  /// folders never show up as growth.
   static func changes(from old: GrowthSnapshot, to new: GrowthSnapshot) -> [GrowthChange] {
-    guard old.coverage == new.coverage else { return [] }
     let a = Dictionary(old.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let b = Dictionary(new.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    return Set(a.keys).union(b.keys).map { id in
+    let ids: Set<String>
+    if old.coverage == new.coverage {
+      ids = Set(a.keys).union(b.keys)
+    } else {
+      ids = Set(a.keys).intersection(b.keys).filter { a[$0]?.partial == false && b[$0]?.partial == false }
+    }
+    return ids.map { id in
       GrowthChange(
         id: id, title: b[id]?.title ?? a[id]!.title, before: a[id]?.bytes ?? 0,
         after: b[id]?.bytes ?? 0, folder: b[id]?.folder ?? a[id]?.folder)
@@ -62,10 +83,42 @@ struct GrowthHistory {
     }.sorted().joined(separator: "\n")
     let coverage = LocalFiles.textDigest("owners-v2\n" + scope + "\n" + issues)
     let apps = try index.summaries(applications: applications).map {
-      GrowthValue(id: $0.id, title: $0.title, bytes: $0.bytes, folder: nil)
+      GrowthValue(id: $0.id, title: $0.title, bytes: $0.bytes, folder: nil, partial: $0.partial)
     }
     return GrowthSnapshot(
       id: UUID(), date: date ?? info.scannedAt, coverage: coverage, values: apps)
+  }
+}
+/// One point of a timeline chart.
+struct GrowthSeriesPoint: Identifiable, Equatable {
+  var id: String { series + "|" + String(date.timeIntervalSince1970) }
+  let date: Date
+  let series: String
+  let bytes: Int64
+  var gigabytes: Double { Double(bytes) / 1_000_000_000 }
+}
+enum GrowthSeries {
+  /// Used space on the startup disk, from the daily free-space readings.
+  static func usedSpace(_ samples: [FreeSpaceSample]) -> [GrowthSeriesPoint] {
+    samples.map { GrowthSeriesPoint(date: $0.date, series: "磁盘已用", bytes: $0.used) }
+  }
+  /// The owners that grew most between the first and the newest comparable record, one
+  /// point per record. Empty until two records share the newest coverage.
+  static func topOwners(_ history: GrowthHistory, limit: Int = 5) -> [GrowthSeriesPoint] {
+    guard let newest = history.snapshots.last else { return [] }
+    let comparable = history.snapshots.filter { $0.coverage == newest.coverage }
+    guard comparable.count > 1, let first = comparable.first else { return [] }
+    let grown = GrowthHistory.changes(from: first, to: newest).filter { $0.delta > 0 }.prefix(max(0, limit))
+    let chosen = Dictionary(grown.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+    var points: [GrowthSeriesPoint] = []
+    for snapshot in comparable {
+      var seen = Set<String>()
+      for value in snapshot.values {
+        guard let title = chosen[value.id], seen.insert(value.id).inserted else { continue }
+        points.append(GrowthSeriesPoint(date: snapshot.date, series: title, bytes: value.bytes))
+      }
+    }
+    return points
   }
 }
 struct MemoryTrendSample {

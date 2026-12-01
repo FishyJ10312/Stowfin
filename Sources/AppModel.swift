@@ -147,6 +147,19 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     private let preferencesURL: URL
     private let catalogURL: URL
     private let reportURL: URL
+    private let totalsURL: URL
+    private let freeSpaceURL: URL
+    /// Totals for records already cleared from history.
+    @Published private(set) var cleanupTotals = CleanupTotals()
+    /// Free-space readings for the growth timeline.
+    @Published private(set) var freeSpace = FreeSpaceHistory()
+    /// Changes whenever ⌘F asks the current view to focus its search field.
+    @Published private(set) var searchFocusRequest = 0
+    private var searchFocusPending = false
+    /// Set while the optional daily background update runs, so it never opens sheets on its own.
+    var quietStorageUpdate = false
+    private var lastDailyUpdateAttempt: Date?
+    static let dailyStorageUpdateKey = "QingSweep.dailyStorageUpdate"
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser, loadSavedScan: Bool = true, startTimer: Bool = true, cleanupJournalCheckpoint: ((CleanupJournalCheckpoint,UUID) throws -> Void)? = nil) {
         self.home = home
         workbench=WorkbenchModel(home:home)
@@ -158,6 +171,10 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         reportURL = support.appendingPathComponent("last-scan.json")
         catalogURL = support.appendingPathComponent("cleanup-catalog.sqlite")
         storageIndexURL = support.appendingPathComponent("storage-index.sqlite")
+        totalsURL = support.appendingPathComponent("cleanup-totals.json")
+        freeSpaceURL = support.appendingPathComponent("free-space-history.json")
+        if let data = try? Data(contentsOf: totalsURL), data.count < 1_000_000, let saved = try? JSONDecoder().decode(CleanupTotals.self, from: data) { cleanupTotals = saved }
+        if let data = try? Data(contentsOf: freeSpaceURL), data.count < 5_000_000, let saved = try? JSONDecoder().decode([FreeSpaceSample].self, from: data) { freeSpace = FreeSpaceHistory(samples: saved) }
         let savedHistory = SavedList<TrashRecord>.load(historyURL), savedReceipts = SavedList<CleanupReceipt>.load(receiptsURL)
         history = savedHistory.values; cleanupReceipts = savedReceipts.values
         savedRecordsBlocked = savedHistory.blocked || savedReceipts.blocked
@@ -193,15 +210,48 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
     func isIndividuallySelected(_ item: ScanItem) -> Bool { selected.contains(item.id) && manuallySelectedStamps[item.id] == item.stamp }
     func isSelectedForReview(_ item: ScanItem) -> Bool {
         selected.contains(item.id) && (additionalSelections[item.id].map { $0.stamp == item.stamp } ?? true) &&
-            (item.assessment.canBatchSelect || isIndividuallySelected(item)) && !preferences.isIgnored(item.url)
+            (item.assessment.canBatchSelect || isIndividuallySelected(item)) && !preferences.isIgnored(item.url) && (isIndividuallySelected(item) || !preferences.ignoresRule(item.assessment.ruleID))
     }
     var selectedItems: [ScanItem] {
         let fromReport = items.filter { additionalSelections[$0.id] == nil && isSelectedForReview($0) }
         return fromReport + additionalSelections.values.filter(isSelectedForReview).sorted { $0.id < $1.id }
     }
     var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.bytes } }
-    var priorityBytes: Int64 { items.filter { $0.assessment.canBatchSelect && $0.assessment.disposition == .priority && !preferences.isIgnored($0.url) }.reduce(0) { $0 + $1.bytes } }
+    var priorityBytes: Int64 { items.filter { $0.assessment.canBatchSelect && $0.assessment.disposition == .priority && !preferences.isIgnored($0) }.reduce(0) { $0 + $1.bytes } }
     var recoverable: [TrashRecord] { history.filter { restoreStates[$0.id] == .available } }
+    /// Records whose Trash copy no longer exists and whose original place is still empty:
+    /// the Trash was emptied, so nothing is left to restore.
+    var unrecoverableRecords: [TrashRecord] { history.filter { restoreStates[$0.id] == .missing } }
+    /// Batch summaries that would have no file left in history and nothing left to retry.
+    var clearableReceipts: [CleanupReceipt] {
+        let gone = Set(unrecoverableRecords.map(\.id))
+        let remaining = Set(history.filter { !gone.contains($0.id) }.compactMap(\.batchID))
+        return cleanupReceipts.filter { !remaining.contains($0.id) && $0.retryCount == 0 }
+    }
+    var canClearHistory: Bool { !unrecoverableRecords.isEmpty || !clearableReceipts.isEmpty }
+    /// Space confirmed freed: files Stowfin moved to the Trash that have since been emptied from it.
+    var freedBytes: Int64 { unrecoverableRecords.reduce(cleanupTotals.clearedBytes) { boundedBytes($0, $1.bytes) } }
+    var freedCount: Int { cleanupTotals.clearedCount + unrecoverableRecords.count }
+    /// Removes history entries that can no longer be restored. Only Stowfin's own records
+    /// change; no file is read, moved or deleted.
+    func clearUnrecoverableRecords() {
+        guard !busy else { return }
+        guard !savedRecordsBlocked else { message = "清理记录文件无法读取，已暂停保存，以免覆盖原文件。"; return }
+        guard cleanupJournalFailure == nil, let journal = cleanupJournal else { message = cleanupJournalFailure ?? CleanupJournalError.unavailable.localizedDescription; return }
+        let gone = unrecoverableRecords, receipts = clearableReceipts
+        guard !gone.isEmpty || !receipts.isEmpty else { return }
+        let ids = Set(gone.map(\.id)), batches = Set(receipts.map(\.id))
+        do { try journal.dismiss(records: ids, batches: batches) }
+        catch { message = error.localizedDescription; return }
+        var totals = cleanupTotals; totals.add(gone)
+        cleanupTotals = totals
+        history.removeAll { ids.contains($0.id) }
+        cleanupReceipts.removeAll { batches.contains($0.id) }
+        restoreStates = restoreStates.filter { !ids.contains($0.key) }
+        try? JSONEncoder().encode(totals).write(to: totalsURL, options: .atomic)
+        if let failure = saveHistory() { message = failure }
+        else { message = "已清除 \(gone.count) 条无法恢复的记录" }
+    }
     private var itemsRevision = 0
     private var selectionRevision = 0
     private var filteredCache: (key: String, values: [ScanItem])?
@@ -212,7 +262,7 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         let key = filterKey
         if let cache = filteredCache, cache.key == key { return cache.values }
         let values = cleanupItems.filter { item in
-            !preferences.isIgnored(item.url) && (cleanupScope == nil || cleanupScope!.contains(item)) &&
+            !preferences.isIgnored(item) && (cleanupScope == nil || cleanupScope!.contains(item)) &&
             matchesCleanupOwner(item) &&
             (category == nil || item.category == category) && item.bytes >= minimumFilter &&
             (disposition == nil || item.assessment.disposition == disposition) &&
@@ -316,6 +366,45 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         let visible = NSApplication.shared.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
         guard Self.shouldSampleOnTimer(windowVisible: visible, menuMonitor: workbench.menuEnabled || SpaceAlertCenter.shared.enabled) else { return }
         refresh(checkingRecords: visible && Self.recordsCheckDue(lastChecked: recordsCheckedAt, showingHistory: section == .history))
+        runDailyStorageUpdateIfDue()
+    }
+    /// The optional daily update is due a day after the last analysis, and is tried at most every six hours.
+    static func dailyStorageUpdateDue(enabled: Bool, lastAnalysis: Date?, lastAttempt: Date?, now: Date = Date()) -> Bool {
+        guard enabled, let lastAnalysis, now.timeIntervalSince(lastAnalysis) >= 86_400 else { return false }
+        return lastAttempt.map { now.timeIntervalSince($0) >= 6 * 3600 } ?? true
+    }
+    /// Off unless turned on in Settings. Re-reads only folders that changed since the last
+    /// analysis, so the growth view gets a record every day. It never opens a window or sheet.
+    func runDailyStorageUpdateIfDue(defaults: UserDefaults = .standard, now: Date = Date()) {
+        guard Self.dailyStorageUpdateDue(enabled: defaults.bool(forKey: Self.dailyStorageUpdateKey), lastAnalysis: storageInfo?.scannedAt, lastAttempt: lastDailyUpdateAttempt, now: now),
+              !busy, !storageIndexUnavailable, storagePendingRoots.isEmpty, !showingStorageIssues else { return }
+        lastDailyUpdateAttempt = now; quietStorageUpdate = true
+        prepareIncrementalAnalysis(navigate: false)
+    }
+    private func recordFreeSpace(_ snapshot: SystemSnapshot) {
+        guard freeSpace.record(free: snapshot.diskFree, total: snapshot.diskTotal, at: snapshot.timestamp) else { return }
+        do {
+            try FileManager.default.createDirectory(at: freeSpaceURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(freeSpace.samples).write(to: freeSpaceURL, options: .atomic)
+        } catch {}
+    }
+    /// ⌘F: Cleanup and Storage have a search field; other sections open Cleanup first.
+    func focusSearch() {
+        if section != .results && section != .storage { section = .results }
+        searchFocusPending = true; searchFocusRequest += 1
+    }
+    /// True once per request, for the search field that takes the focus.
+    func takeSearchFocus() -> Bool { defer { searchFocusPending = false }; return searchFocusPending }
+    /// A folder dropped on the window is scanned like one picked with "Choose Folder…":
+    /// analysed in Storage when that section is showing, scanned for cleanup otherwise.
+    @discardableResult func scanDroppedFolder(_ url: URL) -> Bool {
+        guard !busy, url.isFileURL else { return false }
+        let folder = url.standardizedFileURL
+        guard let stamp = FileStamp.read(folder), stamp.isDirectory else { message = "请拖入文件夹"; return false }
+        guard policy.permits(folder), policy.hasNoSymlinkComponents(folder) else { message = SweepError.rootDenied.localizedDescription; return false }
+        if section == .storage { analyzeStorageFolder(folder) }
+        else { section = .results; scan(roots: [folder], label: folder.lastPathComponent, minimum: 1_000_000) }
+        return true
     }
     func refresh(checkingRecords: Bool) {
         guard !sampling else { return }
@@ -325,7 +414,7 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         DispatchQueue.global(qos: .utility).async {
             let snapshot = autoreleasepool { SystemSnapshot.sample(includeProcesses: processes) }
             let states = records.map { Self.restoreStates(for: $0, policy: policy) }
-            DispatchQueue.main.async { self.snapshot = snapshot; self.workbench.recordMemory(snapshot); SpaceAlertCenter.shared.consider(snapshot); if let states { self.restoreStates = states }; self.sampling = false }
+            DispatchQueue.main.async { self.snapshot = snapshot; self.workbench.recordMemory(snapshot); SpaceAlertCenter.shared.consider(snapshot); self.recordFreeSpace(snapshot); if let states { self.restoreStates = states }; self.sampling = false }
         }
     }
     /// Duplicate record identifiers (for example from a hand-edited history file) keep the first result instead of trapping.
@@ -601,6 +690,22 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
         selected.subtract(removed.union(additionalSelections.values.filter { preferences.isIgnored($0.url) }.map(\.id)))
         inspecting = nil
     }
+    /// Hides every item a rule produces. The items stay in the report and are never selected.
+    func ignoreRule(_ item: ScanItem) {
+        guard !busy else { return }
+        let rule = item.assessment.ruleID
+        var next = preferences; next.ignoreRule(rule, title: item.assessment.displayGroup)
+        guard next.ignoresRule(rule) else { return }
+        do { try next.save(url: preferencesURL); preferences = next }
+        catch { message = "忽略列表保存失败"; return }
+        selected.subtract(items.filter { $0.assessment.ruleID == rule }.map(\.id))
+        inspecting = nil
+    }
+    func unignoreRule(_ id: String) {
+        var next = preferences; next.unignoreRule(id)
+        do { try next.save(url: preferencesURL); preferences = next }
+        catch { message = "忽略列表保存失败" }
+    }
     func unignore(_ path: String) {
         var next = preferences; next.unignore(path)
         do { try next.save(url: preferencesURL); preferences = next }
@@ -863,11 +968,39 @@ enum FileOrdering: String, CaseIterable { case size = "占用最大", oldest = "
 /// Always answer macOS Quit explicitly, including while the access assistant is open.
 /// A file operation is allowed to finish its cancellation and persist its receipt first.
 @MainActor final class QingSweepApplicationDelegate: NSObject, NSApplicationDelegate {
-    weak var model: AppModel?
+    weak var model: AppModel? { didSet { if model != nil { stayInMenuBarAfterLoginLaunch() } } }
     var terminationReplyForTesting: ((Bool) -> Void)?
+    private var launchedAtLogin = false
+    private var windowObservers: [NSObjectProtocol] = []
     func applicationDidFinishLaunching(_ notification: Notification) {
+        launchedAtLogin = LoginItemSettings.launchedAsLoginItem
         NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        if !launchedAtLogin { NSApplication.shared.activate(ignoringOtherApps: true) }
+        // With the menu bar monitor on, the Dock icon follows the windows: gone when the
+        // last one closes, back when one opens.
+        for name in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification] {
+            windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.async { Task { @MainActor in self?.updateDockPresence() } }
+            })
+        }
+        stayInMenuBarAfterLoginLaunch()
+    }
+    private func updateDockPresence() {
+        guard let model else { return }
+        DockPresence.update(menuBarMonitor: model.workbench.menuEnabled)
+    }
+    /// Started by macOS at login with the menu bar monitor on: keep only the menu bar item.
+    private func stayInMenuBarAfterLoginLaunch() {
+        guard launchedAtLogin, let model, model.workbench.menuEnabled else { return }
+        launchedAtLogin = false
+        DispatchQueue.main.async {
+            for window in NSApplication.shared.windows where window.isVisible && window.styleMask.contains(.titled) && !(window is NSPanel) { window.close() }
+            DockPresence.update(menuBarMonitor: true)
+        }
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { NSApplication.shared.setActivationPolicy(.regular) }
+        return true
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { model?.workbench.menuEnabled != true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

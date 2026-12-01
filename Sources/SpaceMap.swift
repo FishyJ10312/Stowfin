@@ -5,6 +5,8 @@ struct SpaceBlock: Identifiable {
   let title: String
   let bytes: Int64
   let app: AppStorageSummary?
+  /// Set when the block is a file or folder of the folder being browsed.
+  var item: IndexedStorageItem? = nil
 }
 struct SpaceTile: Identifiable {
   var id: String { block.id }
@@ -21,6 +23,20 @@ enum SpaceMapLayout {
       blocks.append(
         SpaceBlock(
           id: "map-other", title: "其他 · \(sorted.count-limit) 类",
+          bytes: sorted.dropFirst(limit).reduce(0) { $0 + $1.bytes }, app: nil))
+    }
+    return blocks
+  }
+  /// Blocks for the files and folders of the folder being browsed, largest first.
+  static func blocks(items: [IndexedStorageItem], limit: Int = 35) -> [SpaceBlock] {
+    let sorted = items.filter { $0.bytes > 0 }.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+    var blocks = sorted.prefix(limit).map {
+      SpaceBlock(id: $0.id, title: $0.title, bytes: $0.bytes, app: nil, item: $0)
+    }
+    if sorted.count > limit {
+      blocks.append(
+        SpaceBlock(
+          id: "map-other", title: "其他 · \(sorted.count-limit) 项",
           bytes: sorted.dropFirst(limit).reduce(0) { $0 + $1.bytes }, app: nil))
     }
     return blocks
@@ -52,11 +68,17 @@ enum SpaceMapLayout {
 }
 struct SpaceMapView: View {
   @EnvironmentObject var model: AppModel
-  private var blocks: [SpaceBlock] { SpaceMapLayout.blocks(model.displayedAppSummaries) }
+  private var byFolder: Bool { model.storageMode == .folders }
+  private var blocks: [SpaceBlock] {
+    byFolder ? SpaceMapLayout.blocks(items: model.storageItems) : SpaceMapLayout.blocks(model.displayedAppSummaries)
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(L("已读取内容的分配空间 · 方块大小不代表可清理程度")).font(.system(size: 12)).foregroundStyle(
+      Text(L(byFolder ? (model.storageHasMore ? "此位置已加载项目的分配空间 · 点按文件夹进入；列表中可加载更多" : "此位置各项目的分配空间 · 点按文件夹进入") : "已读取内容的分配空间 · 方块大小不代表可清理程度")).font(.system(size: 12)).foregroundStyle(
         SweepStyle.secondary)
+      if blocks.isEmpty {
+        ContentUnavailableView(L(model.queryingStorage ? "正在读取" : "暂无已读取内容"), systemImage: "square.grid.2x2").frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
       GeometryReader { geometry in
         ZStack(alignment: .topLeading) {
           ForEach(SpaceMapLayout.tiles(blocks, in: CGRect(origin: .zero, size: geometry.size))) {
@@ -64,13 +86,15 @@ struct SpaceMapView: View {
             Button {
               if let app = tile.block.app {
                 model.showStorageOwner(app.id, title: app.title)
+              } else if let item = tile.block.item {
+                if item.isDirectory { model.browseStorage(item.url) } else { model.storageItemDetail = item }
               } else {
                 model.storageShowsMap = false
               }
             } label: {
               VStack(alignment: .leading, spacing: 5) {
                 if tile.rect.width > 60 && tile.rect.height > 35 {
-                  Text(L(tile.block.title)).font(
+                  Text(tile.block.item == nil ? L(tile.block.title) : tile.block.title).font(
                     .system(size: tile.rect.width > 160 ? 16 : 12, weight: .semibold)
                   ).lineLimit(2)
                   if tile.rect.height > 60 {
@@ -95,7 +119,8 @@ struct SpaceMapView: View {
     }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
   }
   private func color(_ block: SpaceBlock) -> Color {
-    block.app?.applicationURL != nil ? CleanupScope.optional.color : CleanupScope.protected.color
+    if let item = block.item { return item.isDirectory ? CleanupScope.optional.color : CleanupScope.protected.color }
+    return block.app?.applicationURL != nil ? CleanupScope.optional.color : CleanupScope.protected.color
   }
 }
 struct MemoryTrendView: View {

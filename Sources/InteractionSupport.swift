@@ -3,17 +3,36 @@ import Darwin
 
 struct CleanupPreferences: Codable, Equatable {
     private(set) var ignoredPaths: [String]
+    /// Whole rules the person no longer wants listed: rule identifier → the title it had
+    /// when hidden. Hidden items stay in the scan report and are never selected.
+    private(set) var ignoredRules: [String: String]
 
-    init(ignoredPaths: [String] = []) {
+    init(ignoredPaths: [String] = [], ignoredRules: [String: String] = [:]) {
         self.ignoredPaths = Self.normalized(ignoredPaths)
+        self.ignoredRules = ignoredRules.filter { Self.validRule($0.key) }
     }
 
-    private enum CodingKeys: String, CodingKey { case ignoredPaths }
+    private enum CodingKeys: String, CodingKey { case ignoredPaths, ignoredRules }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         ignoredPaths = Self.normalized(try values.decodeIfPresent([String].self, forKey: .ignoredPaths) ?? [])
+        ignoredRules = (try values.decodeIfPresent([String: String].self, forKey: .ignoredRules) ?? [:]).filter { Self.validRule($0.key) }
     }
+
+    private static func validRule(_ id: String) -> Bool { !id.isEmpty && id.utf8.count <= 200 && !id.contains("\0") }
+
+    func ignoresRule(_ id: String) -> Bool { ignoredRules[id] != nil }
+
+    /// Hidden by its path or by its whole rule.
+    func isIgnored(_ item: ScanItem) -> Bool { ignoresRule(item.assessment.ruleID) || isIgnored(item.url) }
+
+    mutating func ignoreRule(_ id: String, title: String) {
+        guard Self.validRule(id) else { return }
+        ignoredRules[id] = String(title.prefix(200))
+    }
+
+    mutating func unignoreRule(_ id: String) { ignoredRules[id] = nil }
 
     private static func normalized(_ paths: [String]) -> [String] {
         Array(Set(paths.compactMap { path -> String? in

@@ -81,12 +81,12 @@ struct StoppedCleanupScan {
     var cleanupIsPartial: Bool {
         cleanupResult?.isPartial == true
     }
-    var visibleBatchSelectableItems: [ScanItem] { filtered.filter { $0.assessment.canBatchSelect && !preferences.isIgnored($0.url) } }
+    var visibleBatchSelectableItems: [ScanItem] { filtered.filter { $0.assessment.canBatchSelect && !preferences.isIgnored($0) } }
     var unselectedRecommendations: [ScanItem] { visibleBatchSelectableItems.filter { $0.assessment.disposition == .priority && !isSelectedForReview($0) } }
-    var visibleSelectableItems: [ScanItem] { filtered.filter { !preferences.isIgnored($0.url) } }
+    var visibleSelectableItems: [ScanItem] { filtered.filter { !preferences.isIgnored($0) } }
     var allVisibleSelected: Bool { !visibleSelectableItems.isEmpty && visibleSelectableItems.allSatisfy(isSelectedForReview) }
     func allScopeItems(_ scope: CleanupScope) -> [ScanItem] {
-        items.filter { scope.contains($0) && !preferences.isIgnored($0.url) }
+        items.filter { scope.contains($0) && !preferences.isIgnored($0) }
     }
     func openCleanup(_ scope: CleanupScope) {
         clearCleanupOwner(); selectCleanupScope(scope); section = .results
@@ -99,14 +99,14 @@ struct StoppedCleanupScan {
     var otherSelectionCount: Int { selectedItems.count - currentSelection.count }
     var cleanupGroupTitle: String? { groupFilter.flatMap { id in cleanupItems.first { $0.assessment.groupID == id }?.assessment.displayGroup } }
     func scopeItems(_ scope: CleanupScope) -> [ScanItem] {
-        cleanupItems.filter { scope.contains($0) && !preferences.isIgnored($0.url) && matchesCleanupOwner($0) }
+        cleanupItems.filter { scope.contains($0) && !preferences.isIgnored($0) && matchesCleanupOwner($0) }
     }
     func matchesCleanupOwner(_ item: ScanItem) -> Bool {
         storageCleanup != nil || cleanupOwnerFilter == nil || ownerResolver.cleanupOwner(item).id == cleanupOwnerFilter
     }
     func selectFirstPopulatedCleanupScope() {
         let cutoff = Date().addingTimeInterval(-Double(unusedFilter) * 86_400)
-        let available = Set(cleanupItems.lazy.filter { !self.preferences.isIgnored($0.url) && self.matchesCleanupOwner($0) && (self.unusedFilter == 0 || self.lastActivity($0) < cutoff) }.map { CleanupScope.forAssessment($0.assessment) })
+        let available = Set(cleanupItems.lazy.filter { !self.preferences.isIgnored($0) && self.matchesCleanupOwner($0) && (self.unusedFilter == 0 || self.lastActivity($0) < cutoff) }.map { CleanupScope.forAssessment($0.assessment) })
         selectCleanupScope(CleanupScope.allCases.first(where: available.contains) ?? .recommended)
     }
     func selectCleanupScope(_ scope: CleanupScope) {

@@ -31,6 +31,9 @@ struct CleanupJournalEntry: Codable, Identifiable {
     var state: CleanupJournalState
     var record: TrashRecord?
     var issue: String?
+    /// Cleared from Cleanup History after its Trash copy was gone. A separate optional
+    /// field, so earlier versions still read the journal and the event log stays append-only.
+    var dismissed: Bool? = nil
 }
 
 struct CleanupJournalBatch: Codable {
@@ -43,6 +46,8 @@ struct CleanupJournalBatch: Codable {
     let retryManaged: [ManagedRetryTarget]?
     let retryOf: UUID?
     var receipt: CleanupReceipt?
+    /// The batch summary was cleared from Cleanup History.
+    var dismissed: Bool? = nil
 }
 
 struct CleanupJournalSnapshot {
@@ -50,16 +55,17 @@ struct CleanupJournalSnapshot {
     var batches: [CleanupJournalBatch] = []
     var issues: [String] { entries.compactMap(\.issue) }
     var needsReconciliation: Bool {
-        entries.contains { $0.state == .pending || $0.state == .restoring || $0.state == .moved } || batches.contains { $0.receipt == nil }
+        entries.contains { $0.state == .pending || $0.state == .restoring || ($0.state == .moved && $0.dismissed != true) } || batches.contains { $0.receipt == nil }
     }
     func merge(history: inout [TrashRecord], receipts: inout [CleanupReceipt]) {
         let owned = Set(entries.map(\.id))
         history.removeAll { owned.contains($0.id) }
-        history += entries.filter { $0.state == .moved || $0.state == .restoring }.compactMap(\.record)
+        history += entries.filter { ($0.state == .moved && $0.dismissed != true) || $0.state == .restoring }.compactMap(\.record)
         history.sort { $0.date > $1.date }
         for batch in batches {
             guard let receipt = batch.receipt else { continue }
-            receipts.removeAll { $0.id == receipt.id }; receipts.append(receipt)
+            receipts.removeAll { $0.id == receipt.id }
+            if batch.dismissed != true { receipts.append(receipt) }
         }
         // Successful retries remain resolved even if JSON summaries were not saved before a crash.
         for batch in batches {
@@ -128,6 +134,9 @@ final class CleanupOperationJournal: @unchecked Sendable {
     }
     private func append<T: Encodable>(_ value: T, kind: String, key: UUID) throws {
         lock.lock(); defer { lock.unlock() }
+        try appendLocked(value, kind: kind, key: key)
+    }
+    private func appendLocked<T: Encodable>(_ value: T, kind: String, key: UUID) throws {
         guard !failed else { throw CleanupJournalError.unavailable }
         do {
             let payload = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
@@ -138,8 +147,11 @@ final class CleanupOperationJournal: @unchecked Sendable {
             guard sqlite3_step(stmt) == SQLITE_DONE else { throw CleanupJournalError.unavailable }
         } catch { failed = true; throw error }
     }
-    private func latest<T:Decodable>(_ kind:String,key:UUID,as:T.Type) throws -> T? {
+    private func latest<T:Decodable>(_ kind:String,key:UUID,as type:T.Type) throws -> T? {
         lock.lock();defer{lock.unlock()}
+        return try latestLocked(kind,key:key,as:type)
+    }
+    private func latestLocked<T:Decodable>(_ kind:String,key:UUID,as:T.Type) throws -> T? {
         guard let payload=try values("SELECT payload FROM events WHERE kind=? AND key=? ORDER BY seq DESC LIMIT 1",bindings:[kind,key.uuidString]).first else{return nil}
         return try JSONDecoder().decode(T.self,from:Data(payload.utf8))
     }
@@ -159,6 +171,30 @@ final class CleanupOperationJournal: @unchecked Sendable {
     func finish(_ receipt: CleanupReceipt) throws {
         guard var batch = try latest("batch",key:receipt.id,as:CleanupJournalBatch.self) else { throw CleanupJournalError.corrupt }
         batch.receipt = receipt; try append(batch, kind: "batch", key: batch.id)
+    }
+    /// Clears records and batch summaries from Cleanup History. Only records already moved
+    /// and batches already finished are marked; no file is read, moved or deleted. One
+    /// transaction, so a large history is cleared with a single durable write.
+    func dismiss(records: Set<UUID>, batches: Set<UUID>) throws {
+        lock.lock(); defer { lock.unlock() }
+        guard !failed else { throw CleanupJournalError.unavailable }
+        try sql("BEGIN IMMEDIATE")
+        do {
+            for id in records.sorted(by: { $0.uuidString < $1.uuidString }) {
+                guard var entry = try latestLocked("item", key: id, as: CleanupJournalEntry.self), entry.state == .moved, entry.dismissed != true else { continue }
+                entry.dismissed = true; entry.issue = nil
+                try appendLocked(entry, kind: "item", key: id)
+            }
+            for id in batches.sorted(by: { $0.uuidString < $1.uuidString }) {
+                guard var batch = try latestLocked("batch", key: id, as: CleanupJournalBatch.self), batch.receipt != nil, batch.dismissed != true else { continue }
+                batch.dismissed = true
+                try appendLocked(batch, kind: "batch", key: id)
+            }
+            try sql("COMMIT")
+        } catch {
+            _ = try? sql("ROLLBACK")
+            throw error is CleanupJournalError ? error : CleanupJournalError.unavailable
+        }
     }
     func prepareMove(original: URL, stamp: FileStamp, bytes: Int64, context: CleanupJournalContext,
                      checksum: String?, bundleID: String? = nil, treeDigest: String? = nil) throws -> CleanupJournalEntry {
@@ -192,7 +228,7 @@ final class CleanupOperationJournal: @unchecked Sendable {
     func reconcile(policy: SafetyPolicy) throws -> CleanupJournalSnapshot {
         var state = try snapshot()
         var trashCache: [URL: [String: [(URL,FileStamp)]]] = [:]
-        for var entry in state.entries where entry.state == .pending || entry.state == .restoring || entry.state == .moved {
+        for var entry in state.entries where entry.state == .pending || entry.state == .restoring || (entry.state == .moved && entry.dismissed != true) {
             entry.issue = nil
             do {
                 let permitted = entry.managedBundleID.map { ManagedLocations.permits(entry.original, id: $0, home: policy.home) } ?? policy.permits(entry.original)

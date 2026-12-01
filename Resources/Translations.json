@@ -1464,10 +1464,6 @@
     "english": "Browse all storage"
   },
   {
-    "source": "轻扫 · 磁盘与内存",
-    "english": "Stowfin · Storage and Memory"
-  },
-  {
     "source": "扫描个人大文件",
     "english": "Scan large personal files"
   },
@@ -3894,5 +3890,389 @@
   {
     "source": " 清理前会检查 Spotify 是否已退出。",
     "english": " Spotify's exit state will be checked before cleanup."
+  },
+  {
+    "source": "聊天记录、图片、视频和收到的文件都在这里。在访达里直接删除会丢失聊天记录。",
+    "english": "Chat history, photos, videos and received files all live here. Deleting the folder in Finder loses the chat history."
+  },
+  {
+    "source": "在微信的「设置 → 通用 → 存储空间」中管理，可以只清理缓存，或按聊天删除图片、视频和文件。",
+    "english": "Manage it in WeChat under Settings → General → Storage. You can clear only the cache, or remove photos, videos and files chat by chat."
+  },
+  {
+    "source": "在 QQ 的「设置 → 存储管理」中清理缓存和聊天文件。",
+    "english": "Clear the cache and chat files in QQ under Settings → Storage Management."
+  },
+  {
+    "source": "企业微信",
+    "english": "WeCom"
+  },
+  {
+    "source": "在企业微信的设置中打开存储空间管理，清理缓存和不再需要的聊天文件。",
+    "english": "Open storage management in WeCom's settings to clear the cache and chat files you no longer need."
+  },
+  {
+    "source": "飞书",
+    "english": "Feishu / Lark"
+  },
+  {
+    "source": "消息缓存、图片、视频和下载的文件。",
+    "english": "Message cache, photos, videos and downloaded files."
+  },
+  {
+    "source": "在飞书的「设置 → 通用」中找到缓存管理并清理；云端的消息和文档不受影响。",
+    "english": "Find cache management in Feishu under Settings → General and clear it there. Messages and documents in the cloud are not affected."
+  },
+  {
+    "source": "钉钉",
+    "english": "DingTalk"
+  },
+  {
+    "source": "消息缓存、图片、视频和收到的文件。",
+    "english": "Message cache, photos, videos and received files."
+  },
+  {
+    "source": "在钉钉的「设置 → 通用」中清理缓存。",
+    "english": "Clear the cache in DingTalk under Settings → General."
+  },
+  {
+    "source": "播放缓存和已下载的歌曲。",
+    "english": "Playback cache and downloaded songs."
+  },
+  {
+    "source": "在网易云音乐的设置中清除缓存，或调小缓存上限；已下载的歌曲在「下载管理」中删除。",
+    "english": "Clear the cache or lower the cache limit in NetEase Cloud Music's settings. Remove downloaded songs in its download manager."
+  },
+  {
+    "source": "已下载的图片、视频和文件缓存。消息保存在云端，清理缓存后可以重新下载。",
+    "english": "Cached photos, videos and files that were downloaded. Messages stay in the cloud, so cleared items can be downloaded again."
+  },
+  {
+    "source": "在 Telegram 的「设置 → 数据与存储 → 存储用量」中清理缓存并设置自动清理期限。",
+    "english": "Clear the cache and set an auto-remove period in Telegram under Settings → Data and Storage → Storage Usage."
+  },
+  {
+    "source": "扩展脚本",
+    "english": "Extension scripts"
+  },
+  {
+    "source": "网页数据",
+    "english": "Web data"
+  },
+  {
+    "source": "应用组共享数据",
+    "english": "App group shared data"
+  },
+  {
+    "source": "登录启动项",
+    "english": "Launch agent"
+  },
+  {
+    "source": "已清除 {0} 条无法恢复的记录",
+    "english": "Cleared {0} records that could no longer be restored"
+  },
+  {
+    "source": "请拖入文件夹",
+    "english": "Drop a folder, not a file"
+  },
+  {
+    "source": "只有安装后的轻扫可以设为登录时启动。",
+    "english": "Only an installed copy of Stowfin can be set to open at login."
+  },
+  {
+    "source": "无法更改登录项：",
+    "english": "Could not change the login item: "
+  },
+  {
+    "source": "磁盘已用空间",
+    "english": "Used space on the startup disk"
+  },
+  {
+    "source": "轻扫运行时每隔几小时记录一次",
+    "english": "Recorded every few hours while Stowfin runs"
+  },
+  {
+    "source": "读数积累中，保持轻扫或菜单栏监控运行即可",
+    "english": "Collecting readings. Keep Stowfin or its menu bar monitor running."
+  },
+  {
+    "source": "增长最多的应用",
+    "english": "Apps that grew most"
+  },
+  {
+    "source": "同一扫描范围的各次空间分析",
+    "english": "Storage analyses of the same scope"
+  },
+  {
+    "source": "同一范围完成两次空间分析，且有应用变大后显示",
+    "english": "Shown after two storage analyses of the same scope in which an app grew"
+  },
+  {
+    "source": "日期",
+    "english": "Date"
+  },
+  {
+    "source": "占用",
+    "english": "Size"
+  },
+  {
+    "source": "磁盘已用空间趋势",
+    "english": "Used space over time"
+  },
+  {
+    "source": "增长最多的应用趋势",
+    "english": "Fastest-growing apps over time"
+  },
+  {
+    "source": "菜单栏、提醒和登录启动在设置中",
+    "english": "Menu bar, reminders and open at login are in Settings"
+  },
+  {
+    "source": "聊天、办公与音乐应用",
+    "english": "Chat, office and music apps"
+  },
+  {
+    "source": "这些应用把缓存和聊天记录放在一起，轻扫只读取大小，不提供清理；请用各应用自带的存储管理。",
+    "english": "These apps keep caches next to chat history, so Stowfin only measures them and does not offer to clean them. Use each app's own storage manager."
+  },
+  {
+    "source": "解释「系统数据」里常见的大块占用：本地快照、可清除空间、设备备份、Xcode 与 Docker，以及微信、QQ、飞书等应用的数据。",
+    "english": "Explains what commonly fills System Data: local snapshots, purgeable space, device backups, Xcode and Docker, plus the data of apps such as WeChat, QQ and Feishu."
+  },
+  {
+    "source": "前往",
+    "english": "Go"
+  },
+  {
+    "source": "搜索",
+    "english": "Search"
+  },
+  {
+    "source": "不再显示这类项目",
+    "english": "Stop showing this kind of item"
+  },
+  {
+    "source": "更多操作",
+    "english": "More actions"
+  },
+  {
+    "source": "忽略",
+    "english": "Ignore"
+  },
+  {
+    "source": "通用",
+    "english": "General"
+  },
+  {
+    "source": "后台与提醒",
+    "english": "Background and reminders"
+  },
+  {
+    "source": "开启后，关闭窗口不会退出轻扫：只留下菜单栏图标，Dock 图标会隐藏，从菜单栏可以重新打开窗口。",
+    "english": "When on, closing the window does not quit Stowfin: only the menu bar item stays, the Dock icon is hidden, and the menu bar item reopens the window."
+  },
+  {
+    "source": "登录时自动启动",
+    "english": "Open at login"
+  },
+  {
+    "source": "登录后只显示菜单栏图标，不打开窗口。可以随时在「系统设置 → 通用 → 登录项」中关闭。",
+    "english": "After login only the menu bar item appears; no window opens. Turn it off any time in System Settings → General → Login Items."
+  },
+  {
+    "source": "需要先开启菜单栏显示。",
+    "english": "Turn on the menu bar display first."
+  },
+  {
+    "source": "登录项还需要在系统设置中允许。",
+    "english": "The login item still needs to be allowed in System Settings."
+  },
+  {
+    "source": "打开登录项设置",
+    "english": "Open Login Items Settings"
+  },
+  {
+    "source": "可用空间较少时提醒",
+    "english": "Remind me when free space is low"
+  },
+  {
+    "source": "低于此数值时提醒",
+    "english": "Remind me below"
+  },
+  {
+    "source": "每天更新一次空间分析",
+    "english": "Update the storage analysis once a day"
+  },
+  {
+    "source": "只重新读取有变化的文件夹，让「工具 → 空间增长」每天有一条记录。需要先完成一次空间分析，并保持轻扫在运行。",
+    "english": "Re-reads only folders that changed, so Tools → Storage Growth gets a record every day. Needs one finished storage analysis and Stowfin kept running."
+  },
+  {
+    "source": "{0} 个位置 · {1} 类规则",
+    "english": "Locations: {0} · Rules: {1}"
+  },
+  {
+    "source": "管理…",
+    "english": "Manage…"
+  },
+  {
+    "source": "其他 · {0} 项",
+    "english": "Other · {0} items"
+  },
+  {
+    "source": "此位置已加载项目的分配空间 · 点按文件夹进入；列表中可加载更多",
+    "english": "Allocated space of the items loaded for this location · Click a folder to open it; load more in the list"
+  },
+  {
+    "source": "此位置各项目的分配空间 · 点按文件夹进入",
+    "english": "Allocated space of the items in this location · Click a folder to open it"
+  },
+  {
+    "source": "正在读取",
+    "english": "Reading"
+  },
+  {
+    "source": "更多分析方式",
+    "english": "More analysis options"
+  },
+  {
+    "source": "设置",
+    "english": "Settings"
+  },
+  {
+    "source": "启动磁盘可用空间",
+    "english": "Free space on the startup disk"
+  },
+  {
+    "source": "设置…",
+    "english": "Settings…"
+  },
+  {
+    "source": "累计已释放",
+    "english": "Freed so far"
+  },
+  {
+    "source": "{0} 个文件已从废纸篓清空",
+    "english": "{0} files emptied from the Trash"
+  },
+  {
+    "source": "清除无法恢复的记录",
+    "english": "Clear Unrestorable Records"
+  },
+  {
+    "source": "废纸篓清空后，这些记录已经无法恢复。清除只整理轻扫自己的记录，不会移动或删除任何文件。",
+    "english": "Once the Trash is emptied these records can no longer be restored. Clearing only tidies Stowfin's own records; no file is moved or deleted."
+  },
+  {
+    "source": "清除无法恢复的记录？",
+    "english": "Clear records that can no longer be restored?"
+  },
+  {
+    "source": "清除记录",
+    "english": "Clear Records"
+  },
+  {
+    "source": "将清除 {0} 条文件记录和 {1} 个没有剩余文件的批次。只整理轻扫自己的记录，不会移动或删除任何文件；已释放的空间仍计入累计。",
+    "english": "This clears {0} file records and {1} batches with no files left. Only Stowfin's own records change; no file is moved or deleted, and the freed space stays in the total."
+  },
+  {
+    "source": "这些文件、文件夹和规则不会出现在清理结果中",
+    "english": "These files, folders and rules do not appear in cleanup results"
+  },
+  {
+    "source": "整类规则",
+    "english": "Whole rules"
+  },
+  {
+    "source": "恢复显示",
+    "english": "Show Again"
+  },
+  {
+    "source": "文件和文件夹",
+    "english": "Files and folders"
+  },
+  {
+    "source": "查看更新内容",
+    "english": "See What's New"
+  },
+  {
+    "source": "更新内容",
+    "english": "What's new"
+  },
+  {
+    "source": "这个版本没有填写更新说明，可以在发布页查看。",
+    "english": "This release has no notes. See its release page for details."
+  },
+  {
+    "source": "以后再说",
+    "english": "Later"
+  },
+  {
+    "source": "没有符合这条规则的副本可选",
+    "english": "No copies match this rule"
+  },
+  {
+    "source": "选择要保留副本的文件夹",
+    "english": "Choose the folder whose copies to keep"
+  },
+  {
+    "source": "比较各次空间分析之间每个应用的变化。扫描范围或授权变化后，只比较两次都完整读取的应用。",
+    "english": "Compares each app between storage analyses. After the scope or permissions change, only apps read completely both times are compared."
+  },
+  {
+    "source": "已有基线，下一次扫描后可比较",
+    "english": "A baseline exists. Comparison is available after the next scan."
+  },
+  {
+    "source": "扫描范围或授权刚发生变化，下一次分析后可以比较。",
+    "english": "The scope or permissions just changed. Comparison is available after the next analysis."
+  },
+  {
+    "source": "两次记录的扫描范围或授权不同，这里只列出两次都完整读取的应用。",
+    "english": "The two records differ in scope or permissions, so only apps read completely both times are listed."
+  },
+  {
+    "source": "每组只留一份预计可释放",
+    "english": "Estimated savings keeping one copy per group"
+  },
+  {
+    "source": "已扣除 APFS 克隆共享的部分",
+    "english": "Excludes space shared by APFS clones"
+  },
+  {
+    "source": "按规则选择",
+    "english": "Select by Rule"
+  },
+  {
+    "source": "每组保留最新的一份",
+    "english": "Keep the Newest Copy in Each Group"
+  },
+  {
+    "source": "每组保留最早的一份",
+    "english": "Keep the Oldest Copy in Each Group"
+  },
+  {
+    "source": "保留指定文件夹中的副本…",
+    "english": "Keep Copies in a Folder…"
+  },
+  {
+    "source": "清除选择",
+    "english": "Clear Selection"
+  },
+  {
+    "source": "规则只负责勾选，移到废纸篓前仍需逐项确认。",
+    "english": "A rule only ticks the boxes. Every file is still reviewed before it moves to the Trash."
+  },
+  {
+    "source": "克隆 · 删除只释放 {0}",
+    "english": "Clone · removing frees only {0}"
+  },
+  {
+    "source": "这份文件与另一份共享磁盘空间（APFS 克隆），删除它只会释放它独占的部分。",
+    "english": "This file shares disk space with another copy (an APFS clone). Removing it frees only the part it does not share."
+  },
+  {
+    "source": "已选 {0} 项 · 预计释放 {1}",
+    "english": "{0} items selected · about {1} freed"
   }
 ]
