@@ -27,12 +27,56 @@ enum ManagedLocations {
       ("Application Support/" + id, "应用数据"), ("Caches/" + id, "缓存"), ("Logs/" + id, "日志"),
       ("Preferences/" + id + ".plist", "偏好设置"),
       ("Saved Application State/" + id + ".savedState", "窗口状态"), ("HTTPStorages/" + id, "网页存储"),
-      ("Containers/" + id, "独立数据"),
+      ("Containers/" + id, "独立数据"), ("Application Scripts/" + id, "扩展脚本"),
+      ("WebKit/" + id, "网页数据"),
     ].map { (home.appendingPathComponent("Library/" + $0.0), $0.1) }
+  }
+  /// Identifiers with a vendor and a product part ("com.vendor.app"). Only these may claim
+  /// names that merely start with the identifier; "com.vendor" would claim a whole vendor.
+  private static func specific(_ id: String) -> Bool { id.split(separator: ".").count >= 3 }
+  /// Shared containers are named by the developer: "group.<id>", "<team>.<id>" or
+  /// "<team>.group.<id>", optionally followed by ".<suffix>". Matching is by name only, so
+  /// the answer is the same before and after the folder moves to the Trash.
+  static func groupContainerMatches(_ name: String, id: String) -> Bool {
+    guard validID(id), !name.contains("/") else { return false }
+    var rest = Substring(name)
+    if let dot = rest.firstIndex(of: "."), rest.distance(from: rest.startIndex, to: dot) == 10,
+      rest[..<dot].allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) })
+    {
+      rest = rest[rest.index(after: dot)...]
+    } else if !rest.hasPrefix("group.") {
+      return false
+    }
+    if rest.hasPrefix("group.") { rest = rest.dropFirst(6) }
+    return rest == id || (specific(id) && rest.hasPrefix(id + "."))
+  }
+  /// Per-user launch agents named "<id>.plist" or "<id>.<suffix>.plist".
+  static func launchAgentMatches(_ name: String, id: String) -> Bool {
+    guard validID(id), !name.contains("/"), name.hasSuffix(".plist") else { return false }
+    let stem = name.dropLast(6)
+    return stem == id || (specific(id) && stem.hasPrefix(id + "."))
+  }
+  /// Group containers and launch agents that exist for this identifier. Their names vary,
+  /// so they are found by listing the two folders instead of building a path.
+  static func namedResources(id: String, home: URL) -> [(URL, String)] {
+    guard validID(id) else { return [] }
+    var found: [(URL, String)] = []
+    for (folder, role, matches) in [
+      ("Library/Group Containers", "应用组共享数据", groupContainerMatches),
+      ("Library/LaunchAgents", "登录启动项", launchAgentMatches),
+    ] as [(String, String, (String, String) -> Bool)] {
+      let root = home.appendingPathComponent(folder)
+      guard LocalFiles.noLinks(root), let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { continue }
+      for name in names.sorted() where matches(name, id) { found.append((root.appendingPathComponent(name), role)) }
+    }
+    return found
   }
   static func permits(_ url: URL, id: String, home: URL) -> Bool {
     guard validID(id) else { return false }
     if resources(id: id, home: home).contains(where: { $0.0.path == url.path }) { return true }
+    let parent = url.deletingLastPathComponent().path, name = url.lastPathComponent
+    if parent == home.appendingPathComponent("Library/Group Containers").path, groupContainerMatches(name, id: id) { return true }
+    if parent == home.appendingPathComponent("Library/LaunchAgents").path, launchAgentMatches(name, id: id) { return true }
     guard url.pathExtension.lowercased() == "app" else { return false }
     let roots = [
       URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications"),
@@ -109,6 +153,7 @@ enum AppInventory {
     var report = AppInspection(app: app)
     let program = URL(fileURLWithPath: app.path)
     let targets = [(program, "程序本体")] + ManagedLocations.resources(id: app.id, home: home)
+      + ManagedLocations.namedResources(id: app.id, home: home)
     for (url, role) in targets {
       if cancellation.isCancelled { break }
       guard FileStamp.read(url) != nil else { continue }
@@ -134,9 +179,17 @@ enum AppInventory {
     home: URL, installed: [InstalledApplication], cancellation: ScanCancellation
   ) -> ([ManagedItem], [String]) {
     let known = Set(installed.map(\.id))
+    // "com.vendor.app.helper" belongs to an installed "com.vendor.app": extensions and
+    // helpers keep their own folders and are not leftovers.
+    func belongsToInstalled(_ id: String) -> Bool {
+      known.contains(id) || known.contains { id.hasPrefix($0 + ".") }
+    }
     var result: [ManagedItem] = []
     var issues: [String] = []
-    for location in ["Caches", "Logs", "Application Support", "Preferences"] {
+    for location in [
+      "Caches", "Logs", "Application Support", "Preferences", "Containers", "Application Scripts",
+      "WebKit", "HTTPStorages", "Saved Application State",
+    ] {
       let root = home.appendingPathComponent("Library/" + location)
       do {
         for url in try FileManager.default.contentsOfDirectory(
@@ -144,9 +197,9 @@ enum AppInventory {
         {
           if cancellation.isCancelled { return (result, issues) }
           let id =
-            location == "Preferences"
+            location == "Preferences" || location == "Saved Application State"
             ? url.deletingPathExtension().lastPathComponent : url.lastPathComponent
-          guard ManagedLocations.validID(id), !known.contains(id),
+          guard ManagedLocations.validID(id), !belongsToInstalled(id),
             ManagedLocations.resources(id: id, home: home).contains(where: { $0.0.path == url.path }
             )
           else { continue }

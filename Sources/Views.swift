@@ -27,9 +27,8 @@ struct ContentView: View {
                     } else {
                         Text(L("文件留在本机")).foregroundStyle(SweepStyle.secondary)
                     }
-                    Picker(L("语言"), selection: $language.choice) {
-                        ForEach(InterfaceLanguage.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
-                    }.labelsHidden().pickerStyle(.menu).frame(width: 124).disabled(model.mutating || model.workbench.busy || model.showingReview || model.workbench.showingManagedReview).accessibilityLabel(L("语言"))
+                    SettingsLink { Image(systemName: "gearshape") }
+                        .buttonStyle(.borderless).help(L("设置")).accessibilityLabel(L("设置"))
                     Button { model.refresh() } label: { Image(systemName: "arrow.clockwise") }
                         .buttonStyle(.borderless).help(L("刷新状态")).accessibilityLabel(L("刷新状态")).disabled(model.sampling)
                 }.font(.system(size: 12)).padding(.horizontal, 28).frame(height: 44)
@@ -52,10 +51,14 @@ struct ContentView: View {
         .onChange(of: language.choice) { model.workbench.refreshMemoryMenu(model.snapshot); model.scheduleStorageQuery() }
         .onAppear { let open=openWindow; model.workbench.openMainWindow={open(id:"main")}; updates.checkAutomaticallyIfDue(); model.showOnboardingIfNeeded() }
         .sheet(isPresented: $model.showingOnboarding) { OnboardingView() }
-        .alert(L("检查更新"), isPresented: $updates.showingResult) {
-            if updates.availableRelease != nil { Button(L("前往发布页")) { updates.openRelease() } }
+        .alert(L("检查更新"), isPresented: Binding(get: { updates.showingResult && updates.availableRelease == nil }, set: { if !$0 { updates.showingResult = false } })) {
             Button(L("完成"), role: .cancel) {}
         } message: { Text(L(updates.resultMessage)) }
+        .sheet(isPresented: Binding(get: { updates.showingResult && updates.availableRelease != nil }, set: { if !$0 { updates.showingResult = false } })) { UpdateNotesView() }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard urls.count == 1, let url = urls.first else { return false }
+            return model.scanDroppedFolder(url)
+        }
         .quickLookPreview($model.previewURL)
         .sheet(isPresented: $model.showingReview) { ReviewView() }
         .sheet(item:$model.operationOutcome){OperationOutcomeView(outcome:$0)}
@@ -93,7 +96,7 @@ struct ContentView: View {
             ForEach(AppSection.allCases, id: \.self) { section in
                 Button { model.section = section } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: section.icon).font(.system(size: 16)).frame(width: 20)
+                        Image(systemName: section.icon).font(.system(size: 16)).frame(width: 20).accessibilityHidden(true)
                         Text(L(section.rawValue)).font(.system(size: 14, weight: model.section == section ? .medium : .regular))
                         Spacer(minLength: 0)
                         if (section == .results && model.scanning) || (section == .storage && model.analyzing) { ProgressView().controlSize(.mini) }
@@ -106,7 +109,7 @@ struct ContentView: View {
                         .overlay(alignment: .leading) {
                             if model.section == section { Rectangle().fill(Color(red: 0.88, green: 0.53, blue: 0.35)).frame(width: 2, height: 16) }
                         }
-                }.buttonStyle(.plain).padding(.bottom, 8)
+                }.buttonStyle(.plain).padding(.bottom, 8).accessibilityAddTraits(model.section == section ? .isSelected : [])
             }
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 12) {
@@ -117,9 +120,11 @@ struct ContentView: View {
                         Rectangle().fill(.white.opacity(0.12))
                         Rectangle().fill(.white.opacity(0.7)).frame(width: g.size.width * (model.snapshot.diskTotal > 0 ? min(1, Double(model.snapshot.diskFree) / Double(model.snapshot.diskTotal)) : 0))
                     }
-                }.frame(height: 3)
-            }.padding(12).padding(.bottom, 24)
+                }.frame(height: 3).accessibilityHidden(true)
+            }.padding(12).padding(.bottom, 24).accessibilityElement(children: .ignore)
+                .accessibilityLabel(L("启动磁盘可用空间") + " " + formatBytes(model.snapshot.diskFree))
             Button { model.showingIgnored = true } label: { Label(L("忽略列表"), systemImage: "eye.slash").frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain).padding(12)
+            SettingsLink { Label(L("设置…"), systemImage: "gearshape").frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain).padding(12)
             Button(action: model.openTrash) {
                 HStack {
                     Label(L("废纸篓"), systemImage: "trash")
@@ -210,6 +215,7 @@ struct ManualConfirmationView: View {
 
 struct HistoryView: View {
     @EnvironmentObject var model: AppModel
+    @SweepViewState private var confirmingClear = false
     private let color = CleanupScope.protected.color
     private var batches: [CleanupHistoryBatch] { model.historyBatches.filter { !model.historyOnlyRecoverable || !model.restorableRecords(in: $0).isEmpty } }
     var body: some View {
@@ -229,6 +235,16 @@ struct HistoryView: View {
                     ModuleStat(title: "清理批次", value: "\(model.historyBatches.count) 次", color: color)
                     ModuleStat(title: "可恢复", value: formatBytes(model.recoverable.reduce(0) { $0 + $1.bytes }), color: CleanupScope.optional.color, detail: "\(model.recoverable.count) 个文件")
                     Button(L("恢复全部可恢复项")) { model.restoreBatch(model.recoverable) }.buttonStyle(SweepPrimaryButton(color: CleanupScope.optional.color)).disabled(model.busy || model.cleanupJournalFailure != nil || model.recoverable.isEmpty)
+                    ModuleStat(title: "累计已释放", value: formatBytes(model.freedBytes), color: SweepStyle.accent, detail: "\(model.freedCount) 个文件已从废纸篓清空")
+                    Button(L("清除无法恢复的记录")) { confirmingClear = true }.buttonStyle(SweepOutlineButton())
+                        .disabled(model.busy || model.cleanupJournalFailure != nil || !model.canClearHistory)
+                        .help(L("废纸篓清空后，这些记录已经无法恢复。清除只整理轻扫自己的记录，不会移动或删除任何文件。"))
+                        .confirmationDialog(L("清除无法恢复的记录？"), isPresented: $confirmingClear) {
+                            Button(L("清除记录")) { model.clearUnrecoverableRecords() }
+                            Button(L("取消"), role: .cancel) {}
+                        } message: {
+                            Text(L("将清除 \(model.unrecoverableRecords.count) 条文件记录和 \(model.clearableReceipts.count) 个没有剩余文件的批次。只整理轻扫自己的记录，不会移动或删除任何文件；已释放的空间仍计入累计。"))
+                        }
                     Spacer(minLength: 0)
                 }.frame(width: 200)
                 VStack(spacing: 0) {
@@ -289,8 +305,8 @@ struct HistoryBatchView: View {
                                     Text(L(model.restoreStates[record.id]?.displayName ?? "正在检查")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                                 Text(L(formatBytes(record.bytes))).font(.system(size: 13)).monospacedDigit()
-                                Menu { Button(L("复制原路径")) { model.copyPath(record.original) }; Button(L("在访达中查看")) { model.reveal(record.trashed) } } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 24)
-                                Button(L("恢复")) { model.restore(record) }.buttonStyle(SweepOutlineButton()).disabled(model.busy || model.cleanupJournalFailure != nil || model.restoreStates[record.id] != .available)
+                                Menu { Button(L("复制原路径")) { model.copyPath(record.original) }; Button(L("在访达中查看")) { model.reveal(record.trashed) } } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 24).accessibilityLabel(L("更多操作") + " " + record.original.lastPathComponent)
+                                Button(L("恢复")) { model.restore(record) }.accessibilityLabel(L("恢复") + " " + record.original.lastPathComponent).buttonStyle(SweepOutlineButton()).disabled(model.busy || model.cleanupJournalFailure != nil || model.restoreStates[record.id] != .available)
                             }.padding(.vertical, 12)
                             Divider()
                         }
@@ -303,18 +319,40 @@ struct HistoryBatchView: View {
 }
 struct IgnoredView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    private var rules: [(id: String, title: String)] {
+        model.preferences.ignoredRules.map { (id: $0.key, title: $0.value) }.sorted { $0.title == $1.title ? $0.id < $1.id : $0.title < $1.title }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(L("忽略列表")).font(.system(size: 24, weight: .medium))
-            Text(L("这些文件和文件夹不会出现在清理扫描中")).font(.system(size: 13)).foregroundStyle(SweepStyle.secondary)
-            if model.preferences.ignoredPaths.isEmpty { ContentUnavailableView(L("暂无忽略项目"), systemImage: "eye.slash").frame(height: 240) }
+            Text(L("这些文件、文件夹和规则不会出现在清理结果中")).font(.system(size: 13)).foregroundStyle(SweepStyle.secondary)
+            if model.preferences.ignoredPaths.isEmpty && rules.isEmpty { ContentUnavailableView(L("暂无忽略项目"), systemImage: "eye.slash").frame(height: 240) }
             else {
-                ScrollView { VStack(spacing: 16) { ForEach(model.preferences.ignoredPaths, id: \.self) { path in
-                    HStack(alignment: .top) { Text(path).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true); Spacer(); Button(L("取消忽略")) { model.unignore(path) }.disabled(model.busy) }
-                    Divider()
-                } } }.frame(height: 300)
+                ScrollView { VStack(alignment: .leading, spacing: 16) {
+                    if !rules.isEmpty {
+                        Text(L("整类规则")).font(.system(size: 13, weight: .semibold))
+                        ForEach(rules, id: \.id) { rule in
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(L(rule.title)).font(.system(size: 13))
+                                    Text(verbatim: rule.id).font(.system(size: 11, design: .monospaced)).foregroundStyle(SweepStyle.secondary)
+                                }
+                                Spacer(); Button(L("恢复显示")) { model.unignoreRule(rule.id) }.disabled(model.busy)
+                            }
+                            Divider()
+                        }
+                    }
+                    if !model.preferences.ignoredPaths.isEmpty {
+                        Text(L("文件和文件夹")).font(.system(size: 13, weight: .semibold))
+                        ForEach(model.preferences.ignoredPaths, id: \.self) { path in
+                            HStack(alignment: .top) { Text(path).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true); Spacer(); Button(L("取消忽略")) { model.unignore(path) }.disabled(model.busy) }
+                            Divider()
+                        }
+                    }
+                } }.frame(height: 300)
             }
-            HStack { Spacer(); Button(L("完成")) { model.showingIgnored = false }.keyboardShortcut(.defaultAction) }
+            HStack { Spacer(); Button(L("完成")) { model.showingIgnored = false; dismiss() }.keyboardShortcut(.defaultAction) }
         }.padding(28).frame(width: 640)
     }
 }
@@ -390,14 +428,41 @@ struct UpdateStatusView: View {
     var body: some View {
         Menu {
             Button(L("检查更新")) { updates.check() }.disabled(updates.state == .checking)
-            if updates.availableRelease != nil { Button(L("前往发布页"), action: updates.openRelease) }
-            Divider()
-            Toggle(L("每天自动检查更新"), isOn: $updates.automatic)
+            if updates.availableRelease != nil {
+                Button(L("查看更新内容")) { updates.showingResult = true }
+                Button(L("前往发布页"), action: updates.openRelease)
+            }
         } label: {
             Text(L(updates.statusTitle)).font(.system(size: 11))
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .foregroundStyle(updates.availableRelease != nil ? Color(red: 0.88, green: 0.53, blue: 0.35) : .white.opacity(0.5))
             .help(L("只向 GitHub 查询公开的发布列表，不发送本机或文件信息；不会自动下载或安装。"))
+    }
+}
+
+/// What a newer release changes, from its description on GitHub, before the person
+/// decides to open the release page. Nothing is downloaded or installed from here.
+struct UpdateNotesView: View {
+    @ObservedObject private var updates = UpdateChecker.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L("有新版本 " + (updates.availableRelease?.displayVersion ?? ""))).font(.system(size: 24, weight: .medium))
+            Text(L(updates.resultMessage)).font(.system(size: 13)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+            if let notes = updates.availableRelease?.notes, !notes.isEmpty {
+                Text(L("更新内容")).font(.system(size: 15, weight: .semibold))
+                ScrollView {
+                    Text(verbatim: notes).font(.system(size: 13)).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(12)
+                }.frame(height: 260).background(SweepStyle.background, in: RoundedRectangle(cornerRadius: 8))
+            } else {
+                Text(L("这个版本没有填写更新说明，可以在发布页查看。")).font(.system(size: 13)).foregroundStyle(SweepStyle.secondary)
+            }
+            HStack {
+                Spacer()
+                Button(L("以后再说"), role: .cancel) { updates.showingResult = false }.keyboardShortcut(.cancelAction)
+                Button(L("前往发布页")) { updates.openRelease(); updates.showingResult = false }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(28).frame(width: 600).foregroundStyle(SweepStyle.ink)
     }
 }
 

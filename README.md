@@ -25,6 +25,8 @@ Stowfin is a local macOS storage browser and manual cleanup tool, licensed under
 
 ## Screenshots and cleanup demo
 
+The screenshots and demo were recorded with 1.8.6 Beta. Interface added since then (the Settings window, the storage growth charts, the folder space map) has not been captured yet.
+
 ### Stowfin 1.8.6 Beta · English
 
 ![Stowfin 1.8.6 English cleanup screen showing an older installer and rebuildable cache](docs/media/v1.8.6/cleanup-en.png)
@@ -87,9 +89,23 @@ Related applications may be asked to quit normally. Save your work when prompted
 - **Operation journal and restore:** logs each file operation, reconciles interrupted batches on restart and restores without overwriting existing destinations.
 - **Tools:** DaVinci proxy/cache browsing, duplicate checks, verified archive copies, application/private-data review, storage growth and an optional menu bar monitor for free space and memory pressure. Help → Copy Diagnostics copies a path-free summary for bug reports.
 
+### Merged to main, not released yet
+
+These are not in the 1.9.0 Beta download and ship with the next version:
+
+- **Settings window (⌘,):** language, automatic update checks, the menu bar monitor, open at login, low-space reminders and the ignore list in one place.
+- **Background reminders:** the low-space threshold can be 5, 10, 20, 50 or 100 GB. With the menu bar monitor on, Stowfin can open at login, and closing the window leaves only the menu bar item with the Dock icon hidden.
+- **History:** shows the space freed so far and can clear records that can no longer be restored once the Trash is emptied. Only Stowfin's own records change; no file is touched.
+- **Duplicates:** APFS clones are recognised, so estimated savings no longer count space the clones share. Select copies by rule (keep the newest, the oldest, or those in a chosen folder); every file is still reviewed before it moves to the Trash.
+- **Storage growth:** Tools → Storage Growth adds line charts for used disk space and the apps that grew most, still compares apps read completely both times after the scope or permissions change, and can update the analysis once a day.
+- **Uninstall leftovers:** app review lists matching content in Group Containers, Application Scripts, WebKit and LaunchAgents; possible leftovers also cover containers and saved window state.
+- **Ignore whole rules:** besides files and folders, a whole kind of cleanup item can be hidden and shown again from the ignore list.
+- **WeChat, QQ, WeCom, Feishu, DingTalk, NetEase Cloud Music, Telegram:** My Mac shows how much their data takes and where to clean it inside each app. Sizes are read only; nothing is cleaned.
+- **Everyday use:** ⌘1–5 switch sections and ⌘F searches; drop a folder on the window to scan it; the space map also works while browsing folders; a newer version shows its release notes first; more VoiceOver labels.
+
 ## Languages
 
-The app follows the system language by default, with English as the fallback for unsupported languages. Use the language menu at the top of the window to choose **System default**, **简体中文** or **English**. Your preference survives relaunch.
+The app follows the system language by default, with English as the fallback for unsupported languages. Choose **System default**, **简体中文** or **English** from the language menu at the top of the window in 1.9.0 Beta, or in Settings (⌘,) in later versions. Your preference survives relaunch.
 
 Switching language preserves selections and stored records. File names and paths remain verbatim; the interface does not translate or rename your files. Language changes are disabled while reviewing a cleanup or running file operations. macOS-owned dialogs follow macOS's language settings.
 
@@ -137,6 +153,6 @@ Tests generate disposable files. Some really move them to Trash, restore them an
 
 Please include your app version, macOS version, chip and reproduction steps in an [issue](https://github.com/FishyJ10312/Stowfin/issues/new?template=bug_report_en.md). Redact personal names and paths in screenshots. Do not attach complete scan databases, cleanup history, media or projects.
 
-[MIT License](LICENSE) · [Third-party attribution](NOTICE.md) · [1.9.0 release notes](docs/RELEASE_1.9.0_BETA.md) · [1.8.4 launch copy](docs/PROMO.en.md)
+[MIT License](LICENSE) · [Third-party attribution](NOTICE.md) · [1.9.0 release notes](docs/RELEASE_1.9.0_BETA.md) · [Launch copy (written for 1.8.4)](docs/PROMO.en.md)
 
 Stowfin is an independent project and is not affiliated with Apple or MacPaw.

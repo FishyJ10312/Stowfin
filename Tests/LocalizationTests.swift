@@ -24,7 +24,8 @@ import Foundation
         check(catalog.text("推荐清理",language:.chinese)=="推荐清理","Chinese text is returned without modification")
         check(catalog.text("常用位置 · 扫描完成",language:.english)=="Common locations · Scan complete","completed first-use scan status uses a readable English sentence")
         check(catalog.text("轻扫",language:.english)=="Stowfin","English interface shows the Stowfin name")
-        check(catalog.text("轻扫 · 磁盘与内存",language:.english)=="Stowfin · Storage and Memory","English window title uses the Stowfin name")
+        check(catalog.text("已清除 3 条无法恢复的记录",language:.english)=="Cleared 3 records that could no longer be restored" && catalog.text("2 个位置 · 1 类规则",language:.english)=="Locations: 2 · Rules: 1","settings and history messages interpolate counts in English")
+        check(catalog.error("无法更改登录项：Operation not permitted",language:.english)=="Could not change the login item: Operation not permitted","a login item failure keeps the system reason verbatim")
         check(catalog.text("轻扫",language:.chinese)=="轻扫","Chinese interface keeps its localized name")
         let marker=try NSRegularExpression(pattern:#"\{([0-9]+)\}"#)
         var covered=0

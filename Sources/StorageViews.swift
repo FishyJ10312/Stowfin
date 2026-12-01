@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StorageView: View {
     @EnvironmentObject var model: AppModel
+    @FocusState private var searchFocused: Bool
     private let color = CleanupScope.optional.color
     var body: some View {
         VStack(spacing: 12) {
@@ -31,7 +32,7 @@ struct StorageView: View {
                     Menu {
                         Button(L("分析全部位置")) { model.analyzeAllStorageLocations() }
                         Button(L("完整重新分析")) { model.runStorageAnalysis(full: true) }
-                    } label: { Image(systemName: "ellipsis") }.disabled(model.busy)
+                    } label: { Image(systemName: "ellipsis") }.disabled(model.busy).accessibilityLabel(L("更多分析方式"))
                 }
             }
             HStack(alignment: .top, spacing: 16) {
@@ -44,7 +45,7 @@ struct StorageView: View {
                             ContentUnavailableView(L(model.loadingStorageIndex ? "正在整理本机索引" : model.analyzing ? "正在分析空间" : model.storageIndexUnavailable ? "需要重新分析" : "尚未分析"), systemImage: "chart.bar.xaxis")
                             if model.analyzing { Text(L("已检查 \(model.storageProgress.visited) 项")).font(.system(size: 13)).foregroundStyle(SweepStyle.secondary) }
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if model.storageShowsMap && model.storageMode == .applications && model.storageSearch.isEmpty {SpaceMapView()} else {
+                    } else if model.storageShowsMap && model.storageSearch.isEmpty {SpaceMapView()} else {
                         ScrollView {
                             LazyVStack(spacing: 10) {
                                 if model.storageMode == .applications && model.storageSearch.isEmpty {
@@ -131,15 +132,17 @@ struct StorageView: View {
                 Text(L(model.storageOwnerTitle ?? (model.storageMode == .applications ? "应用与个人文件" : "文件夹")))
                     .font(.system(size: 19, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                if model.storageMode == .applications && model.storageSearch.isEmpty {Button(L(model.storageShowsMap ? "列表":"空间图")){model.storageShowsMap.toggle()}.buttonStyle(SweepOutlineButton())}
+                if model.storageSearch.isEmpty {Button(L(model.storageShowsMap ? "列表":"空间图")){model.storageShowsMap.toggle()}.buttonStyle(SweepOutlineButton())}
                 Picker(L("浏览方式"), selection: Binding(get: { model.storageMode }, set: model.changeStorageMode)) {
                     ForEach(StoragePresentation.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 168)
             }
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(SweepStyle.secondary)
-                    TextField(L("搜索名称、应用或路径"), text: $model.storageSearch).textFieldStyle(.plain)
+                    Image(systemName: "magnifyingglass").foregroundStyle(SweepStyle.secondary).accessibilityHidden(true)
+                    TextField(L("搜索名称、应用或路径"), text: $model.storageSearch).textFieldStyle(.plain).focused($searchFocused)
+                        .onAppear { if model.takeSearchFocus() { searchFocused = true } }
+                        .onChange(of: model.searchFocusRequest) { if model.takeSearchFocus() { searchFocused = true } }
                     if !model.storageSearch.isEmpty { Button { model.storageSearch = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).accessibilityLabel(L("清除搜索")) }
                 }.font(.system(size: 13)).padding(8).background(SweepStyle.background, in: RoundedRectangle(cornerRadius: 6))
                 if model.storageMode == .folders || !model.storageSearch.isEmpty {
@@ -202,7 +205,7 @@ struct IndexedStorageRow: View {
     let item: IndexedStorageItem
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: item.isDirectory ? "folder" : "doc").font(.system(size: 20)).foregroundStyle(CleanupScope.optional.color)
+            Image(systemName: item.isDirectory ? "folder" : "doc").font(.system(size: 20)).foregroundStyle(CleanupScope.optional.color).accessibilityLabel(L(item.isDirectory ? "文件夹" : "文件"))
                 .frame(width: 36, height: 36).background(CleanupScope.optional.color.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
             Button {
                 if item.isDirectory { model.browseStorage(item.url) } else { model.storageItemDetail = item }
@@ -224,7 +227,7 @@ struct IndexedStorageRow: View {
                 Button(L("复制完整路径")) { model.copyPath(item.url) }
                 if item.isDirectory { Button(L("重新扫描此文件夹")) { model.runStorageAnalysis(subtree: item.url) }.disabled(model.busy) }
                 if item.partial { Button(L("访问助手")) { model.showingStorageIssues = true } }
-            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 24)
+            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 24).accessibilityLabel(L("更多操作") + " " + item.title)
         }.padding(12).sweepCard()
     }
     private func inspectFolder() {

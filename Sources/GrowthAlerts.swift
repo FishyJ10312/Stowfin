@@ -4,6 +4,12 @@ import UserNotifications
 /// Space reminders. Both are off unless the person turns them on, and neither sends anything off the Mac.
 enum SpaceAlerts {
     static let lowSpaceThreshold: Int64 = 20_000_000_000
+    /// Thresholds offered in Settings, in GB. Anything else falls back to the default.
+    static let thresholdChoices = [5, 10, 20, 50, 100]
+    static let defaultThresholdGB = 20
+    static func thresholdBytes(gigabytes: Int) -> Int64 {
+        Int64(thresholdChoices.contains(gigabytes) ? gigabytes : defaultThresholdGB) * 1_000_000_000
+    }
     static let minimumInterval: TimeInterval = 86_400
     /// "In the last 7 days usage grew by 12 GB, mostly Xcode and Docker." Nil when nothing grew meaningfully.
     static func growthSummary(_ changes: [GrowthChange], days: Int, minimum: Int64 = 1_000_000_000) -> String? {
@@ -23,6 +29,7 @@ enum SpaceAlerts {
     static let shared = SpaceAlertCenter()
     static let enabledKey = "QingSweep.lowSpaceAlerts"
     static let lastSentKey = "QingSweep.lowSpaceAlertSent"
+    static let thresholdKey = "QingSweep.lowSpaceThresholdGB"
     private let defaults: UserDefaults
     @Published var enabled: Bool {
         didSet {
@@ -30,12 +37,19 @@ enum SpaceAlerts {
             if enabled, Self.canNotify { UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in } }
         }
     }
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults; enabled = defaults.bool(forKey: Self.enabledKey) }
+    /// Reminder threshold in GB, one of `SpaceAlerts.thresholdChoices`.
+    @Published var thresholdGB: Int { didSet { defaults.set(thresholdGB, forKey: Self.thresholdKey) } }
+    var thresholdBytes: Int64 { SpaceAlerts.thresholdBytes(gigabytes: thresholdGB) }
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults; enabled = defaults.bool(forKey: Self.enabledKey)
+        let saved = defaults.integer(forKey: Self.thresholdKey)
+        thresholdGB = SpaceAlerts.thresholdChoices.contains(saved) ? saved : SpaceAlerts.defaultThresholdGB
+    }
     /// Command-line check binaries have no bundle; notifications need one.
     static var canNotify: Bool { Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app" }
     func consider(_ snapshot: SystemSnapshot, now: Date = Date()) {
         guard enabled, Self.canNotify,
-              SpaceAlerts.lowSpaceDue(free: snapshot.diskFree, lastSent: defaults.object(forKey: Self.lastSentKey) as? Date, now: now) else { return }
+              SpaceAlerts.lowSpaceDue(free: snapshot.diskFree, lastSent: defaults.object(forKey: Self.lastSentKey) as? Date, now: now, threshold: thresholdBytes) else { return }
         defaults.set(now, forKey: Self.lastSentKey)
         let content = UNMutableNotificationContent()
         content.title = L("磁盘可用空间较少")

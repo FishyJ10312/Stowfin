@@ -222,7 +222,7 @@ struct WorkbenchPanels: View {
   private var growth: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        header("空间增长", "比较相同扫描范围和访问状态的记录。授权或范围变化会建立新基线。")
+        header("空间增长", "比较各次空间分析之间每个应用的变化。扫描范围或授权变化后，只比较两次都完整读取的应用。")
         Spacer()
         Button(L("更新扫描")) { model.runStorageAnalysis() }.buttonStyle(
           SweepPrimaryButton(color: CleanupScope.optional.color)
@@ -233,7 +233,8 @@ struct WorkbenchPanels: View {
         Text(L("约 7 天")).tag(7)
         Text(L("约 30 天")).tag(30)
       }.pickerStyle(.segmented).frame(width: 320)
-      if let pair = tools.growth.comparison(days: tools.growthDays) {
+      GrowthChartView(tools: tools)
+      if let pair = tools.growth.looseComparison(days: tools.growthDays) {
         Text(
           L(pair.0.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(InterfaceLanguage.current.locale)) + " → "
             + pair.1.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(InterfaceLanguage.current.locale)))
@@ -259,8 +260,12 @@ struct WorkbenchPanels: View {
           }
         }
       }.sweepCard()
-      if tools.growth.comparison(days: tools.growthDays) == nil {
-        Text(L(tools.growth.snapshots.isEmpty ? "完整扫描完成后自动保存第一份记录" : "已有基线，下一次同范围扫描后可比较")).font(
+      if tools.growth.looseComparison(days: tools.growthDays) == nil {
+        Text(L(tools.growth.snapshots.isEmpty ? "完整扫描完成后自动保存第一份记录" : "已有基线，下一次扫描后可比较")).font(
+          .system(size: 13)
+        ).foregroundStyle(SweepStyle.secondary)
+      } else if tools.growthComparisonIsPartial {
+        Text(L(tools.growthChanges.isEmpty ? "扫描范围或授权刚发生变化，下一次分析后可以比较。" : "两次记录的扫描范围或授权不同，这里只列出两次都完整读取的应用。")).font(
           .system(size: 13)
         ).foregroundStyle(SweepStyle.secondary)
       }
@@ -382,9 +387,20 @@ struct WorkbenchPanels: View {
           title: "重复组", value: "\(tools.duplicates.groups.count) 组",
           color: CleanupScope.optional.color)
         ModuleStat(
-          title: "额外副本分配空间",
-          value: formatBytes(tools.duplicates.groups.reduce(0) { $0 + $1.copyBytes }),
-          color: CleanupScope.protected.color, detail: "APFS 克隆可能共享空间，实际释放量会不同")
+          title: "每组只留一份预计可释放",
+          value: formatBytes(tools.duplicates.groups.reduce(0) { boundedBytes($0, $1.copyBytes) }),
+          color: CleanupScope.protected.color, detail: "已扣除 APFS 克隆共享的部分")
+      }
+      HStack(spacing: 12) {
+        Menu(L("按规则选择")) {
+          Button(L("每组保留最新的一份")) { tools.selectDuplicates(keeping: .newest) }
+          Button(L("每组保留最早的一份")) { tools.selectDuplicates(keeping: .oldest) }
+          Button(L("保留指定文件夹中的副本…")) { tools.selectDuplicatesKeepingFolder() }
+          Divider()
+          Button(L("清除选择")) { tools.duplicateSelected = [] }
+        }.fixedSize().disabled(model.busy || tools.duplicates.groups.isEmpty)
+        Text(L("规则只负责勾选，移到废纸篓前仍需逐项确认。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+        Spacer()
       }
       ScrollView {
         LazyVStack(spacing: 12) {
@@ -410,6 +426,10 @@ struct WorkbenchPanels: View {
                     ).textSelection(.enabled)
                   }
                   Spacer()
+                  if group.isClone(file) || group.sharesStorage(file) {
+                    Text(L("克隆 · 删除只释放 " + formatBytes(group.reclaimable(file)))).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                      .help(L("这份文件与另一份共享磁盘空间（APFS 克隆），删除它只会释放它独占的部分。"))
+                  }
                   if !tools.duplicateSelected.contains(file.id) {
                     Text(L("保留")).font(.system(size: 12)).foregroundStyle(CleanupScope.optional.color)
                   }
@@ -430,6 +450,9 @@ struct WorkbenchPanels: View {
           .system(size: 12)
         ).foregroundStyle(SweepStyle.secondary)
         Spacer()
+        if !tools.duplicateSelected.isEmpty {
+          Text(L("已选 \(tools.duplicateSelected.count) 项 · 预计释放 " + formatBytes(tools.duplicateSelectedBytes))).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+        }
         Button(L("检查所选副本")) {
           do {
             let guards = try DuplicateFinder.guards(

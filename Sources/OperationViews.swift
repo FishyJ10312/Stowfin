@@ -53,7 +53,7 @@ struct OperationOutcomeView: View {
       }
       if current.completed > 0 {
         HStack(spacing: 12) {
-          Image(systemName: "trash").foregroundStyle(SweepStyle.secondary)
+          Image(systemName: "trash").foregroundStyle(SweepStyle.secondary).accessibilityHidden(true)
           if let usage = current.trashUsage {
             Text(L(usage.summary)).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
           } else if current.trashMeasured {

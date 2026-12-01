@@ -37,8 +37,7 @@ struct OverviewView: View {
                 cleanupLedger
                 SystemDataView()
                 HStack(spacing: 24) {
-                    Toggle(L("菜单栏显示可用空间与内存压力"), isOn: Binding(get: { model.workbench.menuEnabled }, set: { model.workbench.menuEnabled = $0 })).toggleStyle(.switch).controlSize(.small)
-                    SpaceAlertToggle()
+                    SettingsLink { Label(L("菜单栏、提醒和登录启动在设置中"), systemImage: "gearshape") }.buttonStyle(.plain)
                     Spacer()
                     Button { model.section = .history } label: {
                         Label(L("清理记录 · \(model.recoverable.count) 项可恢复"), systemImage: "clock.arrow.circlepath")
@@ -94,7 +93,7 @@ struct OverviewView: View {
                 }
             }
             HStack(spacing: 12) {
-                Image(systemName: "folder").foregroundStyle(SweepStyle.secondary)
+                Image(systemName: "folder").foregroundStyle(SweepStyle.secondary).accessibilityHidden(true)
                 Text(L(model.scannedAt == nil ? "下载、缓存和日志" : model.scanLabel + " · " + (model.result?.isPartial == true ? "部分结果" : "扫描完成")))
                 Spacer()
                 Button(L(model.result?.accessIssues?.isEmpty == false ? "处理访问问题" : "详情")) { model.showingIssues = true }.buttonStyle(.plain).disabled(model.result == nil)
@@ -135,14 +134,6 @@ struct OverviewView: View {
     }
 }
 
-struct SpaceAlertToggle: View {
-    @ObservedObject private var alerts = SpaceAlertCenter.shared
-    var body: some View {
-        Toggle(L("可用空间低于 20 GB 时提醒"), isOn: $alerts.enabled).toggleStyle(.switch).controlSize(.small)
-            .help(L("轻扫运行时每天最多提醒一次；关闭窗口后需开启菜单栏显示才会继续检查。"))
-    }
-}
-
 /// What sits under "System Data" and other space the cleanup list does not touch. Read-only.
 struct SystemDataView: View {
     @EnvironmentObject var model: AppModel
@@ -162,23 +153,29 @@ struct SystemDataView: View {
                 if entries.isEmpty {
                     Text(L("没有发现本地快照、设备备份或开发工具的大块占用。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
                 }
-                ForEach(entries) { entry in
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(L(entry.title)).font(.system(size: 13, weight: .medium))
-                            Text(L(entry.detail)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
-                            Text(L(entry.guidance)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 12)
-                        if let bytes = entry.bytes { Text(L((entry.complete ? "" : "至少 ") + formatBytes(bytes))).font(.system(size: 13, design: .monospaced)) }
-                        if let url = entry.location { Button { model.reveal(url) } label: { Image(systemName: "magnifyingglass") }.buttonStyle(.borderless).help(L("在访达中显示")).accessibilityLabel(L("在访达中显示")) }
-                    }
-                    Divider()
+                ForEach(entries) { row($0) }
+                if !tools.appData.isEmpty {
+                    Text(L("聊天、办公与音乐应用")).font(.system(size: 14, weight: .semibold)).padding(.top, 4)
+                    Text(L("这些应用把缓存和聊天记录放在一起，轻扫只读取大小，不提供清理；请用各应用自带的存储管理。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+                    ForEach(tools.appData) { row($0) }
                 }
                 Text(L("轻扫只解释这些占用，不会替你删除；请按说明在对应的应用或系统设置中处理。")).font(.system(size: 11)).foregroundStyle(SweepStyle.secondary)
             } else {
-                Text(L("解释「系统数据」里常见的大块占用：本地快照、可清除空间、设备备份、Xcode 与 Docker。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
+                Text(L("解释「系统数据」里常见的大块占用：本地快照、可清除空间、设备备份、Xcode 与 Docker，以及微信、QQ、飞书等应用的数据。")).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary)
             }
         }.padding(20).sweepCard()
+    }
+    @ViewBuilder private func row(_ entry: SystemDataEntry) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L(entry.title)).font(.system(size: 13, weight: .medium))
+                Text(L(entry.detail)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(L(entry.guidance)).font(.system(size: 12)).foregroundStyle(SweepStyle.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            if let bytes = entry.bytes { Text(L((entry.complete ? "" : "至少 ") + formatBytes(bytes))).font(.system(size: 13, design: .monospaced)) }
+            if let url = entry.location { Button { model.reveal(url) } label: { Image(systemName: "magnifyingglass") }.buttonStyle(.borderless).help(L("在访达中显示")).accessibilityLabel(L("在访达中显示") + " " + L(entry.title)) }
+        }.accessibilityElement(children: .contain)
+        Divider()
     }
 }

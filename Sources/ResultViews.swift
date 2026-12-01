@@ -5,6 +5,7 @@ func decisionColor(_ value: CleanupDisposition) -> Color {
 }
 struct ResultsView: View {
     @EnvironmentObject var model: AppModel
+    @FocusState private var searchFocused: Bool
     private var hasFilters: Bool { model.category != nil || model.groupFilter != nil || !model.search.isEmpty || model.minimumFilter > 0 || model.unusedFilter > 0 || model.onlySelected }
     private var scope: CleanupScope { model.cleanupScope ?? .recommended }
     var body: some View {
@@ -126,8 +127,10 @@ struct ResultsView: View {
             }
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(SweepStyle.secondary)
-                    TextField(L("搜索此范围"), text: $model.search).textFieldStyle(.plain)
+                    Image(systemName: "magnifyingglass").foregroundStyle(SweepStyle.secondary).accessibilityHidden(true)
+                    TextField(L("搜索此范围"), text: $model.search).textFieldStyle(.plain).focused($searchFocused)
+                        .onAppear { if model.takeSearchFocus() { searchFocused = true } }
+                        .onChange(of: model.searchFocusRequest) { if model.takeSearchFocus() { searchFocused = true } }
                     if !model.search.isEmpty {
                         Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).accessibilityLabel(L("清除搜索"))
                     }
@@ -245,7 +248,7 @@ struct ClassificationGroupView: View {
         HStack(alignment: .center, spacing: 16) {
             Toggle(L("选择 " + assessment.group), isOn: Binding(get: { selectedCount == group.items.count }, set: { _ in model.toggleGroup(group) }))
                 .labelsHidden().toggleStyle(.checkbox).tint(scope.color).disabled(model.busy)
-            Image(systemName: assessment.category.symbol).font(.system(size: 19)).foregroundStyle(scope.color)
+            Image(systemName: assessment.category.symbol).font(.system(size: 19)).foregroundStyle(scope.color).accessibilityHidden(true)
                 .frame(width: 44, height: 44).background(scope.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             Button { model.showGroup(group) } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -259,9 +262,15 @@ struct ClassificationGroupView: View {
             }.buttonStyle(.plain)
             Text(L(formatBytes(group.bytes))).font(.system(size: 18, weight: .medium, design: .monospaced)).monospacedDigit().frame(minWidth: 90, alignment: .trailing)
             Button { model.inspecting = group.items.first } label: { Image(systemName: "info.circle").frame(width: 28, height: 32) }
-                .buttonStyle(.plain).foregroundStyle(SweepStyle.secondary).help(L("查看分类依据"))
+                .buttonStyle(.plain).foregroundStyle(SweepStyle.secondary).help(L("查看分类依据")).accessibilityLabel(L("查看分类依据") + " " + L(assessment.displayGroup))
+            Menu {
+                Button(L("查看文件")) { model.showGroup(group) }
+                Button(L("查看分类依据")) { model.inspecting = group.items.first }
+                Divider()
+                Button(L("不再显示这类项目")) { if let first = group.items.first { model.ignoreRule(first) } }.disabled(model.busy)
+            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 26).accessibilityLabel(L("更多操作") + " " + L(assessment.displayGroup))
             Button { model.showGroup(group) } label: { Image(systemName: "chevron.right").frame(width: 24, height: 32) }
-                .buttonStyle(.plain).foregroundStyle(scope.color).help(L("查看文件"))
+                .buttonStyle(.plain).foregroundStyle(scope.color).help(L("查看文件")).accessibilityLabel(L("查看文件") + " " + L(assessment.displayGroup))
         }.padding(12)
             .background(selectedCount > 0 ? scope.color.opacity(0.04) : SweepStyle.surface, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selectedCount > 0 ? scope.color.opacity(0.45) : SweepStyle.line))
@@ -296,7 +305,8 @@ struct FileRow: View {
                 Divider()
                 Button(L("忽略此文件")) { model.ignore(item.url) }.disabled(model.busy)
                 Button(L("忽略所在文件夹")) { model.ignore(item.url.deletingLastPathComponent()) }.disabled(model.busy)
-            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 26)
+                Button(L("不再显示这类项目")) { model.ignoreRule(item) }.disabled(model.busy)
+            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 26).accessibilityLabel(L("更多操作") + " " + item.url.lastPathComponent)
         }.padding(.horizontal, 12).padding(.vertical, 16)
             .background(model.isSelectedForReview(item) ? CleanupScope.forAssessment(item.assessment).color.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle()).onTapGesture(count: 2) { model.inspecting = item }
@@ -324,7 +334,10 @@ struct EvidenceView: View {
                 Button(L("预览")) { model.preview(item.url) }
                 Button(L("在访达中查看")) { model.reveal(item.url) }
                 Button(L("复制完整路径")) { model.copyPath(item.url) }
-                Button(L("忽略此文件")) { model.ignore(item.url) }.disabled(model.busy)
+                Menu(L("忽略")) {
+                    Button(L("忽略此文件")) { model.ignore(item.url) }
+                    Button(L("不再显示这类项目")) { model.ignoreRule(item) }
+                }.fixedSize().disabled(model.busy)
                 Spacer()
                 Button(L("完成")) { model.inspecting = nil }.keyboardShortcut(.defaultAction)
             }

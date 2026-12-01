@@ -128,6 +128,7 @@ run_group crash-recovery-tests "${engine[@]}" Tests/CrashRecoveryTests.swift
 run_group localization-tests "${engine[@]}" Tests/LocalizationTests.swift
 run_group release19-tests "${engine[@]}" Tests/Release19Tests.swift
 run_group release110-tests "${engine[@]}" Tests/Release110Tests.swift
+run_group second-round-tests "${engine[@]}" Sources/Design.swift Sources/SpaceMap.swift Tests/SecondRoundTests.swift
 
 print ""
 print "Summary: ${#passed} group(s) passed ($total_checks checks), ${#failed} failed, ${#skipped} skipped, $((SECONDS - started))s. Logs: $log_dir/"

@@ -6,7 +6,7 @@ import AppKit
     @StateObject private var model = AppModel()
     @ObservedObject private var language = LanguageSettings.shared
     var body: some Scene {
-        Window(L("轻扫 · 磁盘与内存"), id: "main") {
+        Window(L("轻扫"), id: "main") {
             ContentView().environmentObject(model).onAppear { delegate.model = model }
         }.defaultSize(width: 1360, height: 760)
             .windowResizability(.contentMinSize)
@@ -25,6 +25,20 @@ import AppKit
                     Divider()
                     Button(L("停止扫描"), action: model.cancelScan).disabled(!model.scanning)
                 }
+                CommandMenu(L("前往")) {
+                    ForEach(Array(AppSection.allCases.enumerated()), id: \.element) { index, section in
+                        Button(L(section.rawValue)) { model.section = section }
+                            .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command).disabled(!canNavigate)
+                    }
+                    Divider()
+                    Button(L("搜索"), action: model.focusSearch).keyboardShortcut("f", modifiers: .command).disabled(!canNavigate)
+                }
             }
+        // Every preference in one window, opened with ⌘, from the app menu.
+        Settings { SettingsView().environmentObject(model) }
+    }
+    /// Shortcuts change the section only when no review or file operation is on screen.
+    private var canNavigate: Bool {
+        !model.mutating && !model.showingReview && !model.showingManualConfirmation && !model.workbench.showingManagedReview && model.operationOutcome == nil
     }
 }

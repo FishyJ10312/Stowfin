@@ -35,6 +35,8 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
   @Published var section: WorkbenchSection = .applications
   /// Read-only space explainers; see SpaceInsights.swift.
   @Published private(set) var systemData: [SystemDataEntry]? = nil
+  /// Chat, office and music apps with large data folders; explained, never cleaned.
+  @Published private(set) var appData: [SystemDataEntry] = []
   @Published private(set) var checkingSystemData = false
   @Published private(set) var dependencies: [StaleDependency]? = nil
   @Published private(set) var dependenciesComplete = true
@@ -86,6 +88,7 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     didSet {
       save(menuEnabled, "monitor-enabled.json")
       configureMenu()
+      if home == FileManager.default.homeDirectoryForCurrentUser, NSApp != nil { DockPresence.update(menuBarMonitor: menuEnabled) }
     }
   }
   var openMainWindow: (() -> Void)?
@@ -154,7 +157,7 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     media.files.removeAll { removed.contains($0.id) }
     duplicates.groups = duplicates.groups.compactMap { group in
       let remaining = group.files.filter { !removed.contains($0.id) }
-      return remaining.count > 1 ? DuplicateGroup(id: group.id, files: remaining) : nil
+      return remaining.count > 1 ? DuplicateGroup(id: group.id, files: remaining, privateBytes: group.privateBytes, cloneIDs: group.cloneIDs) : nil
     }
     archiveCandidates.removeAll { removed.contains($0.id) }
   }
@@ -320,6 +323,21 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
       duplicates = result
       end(count: result.groups.count, issues: result.issues)
     }
+  }
+  /// Fills the checkboxes by a keep rule. Nothing is moved until the selection is reviewed.
+  func selectDuplicates(keeping rule: DuplicateKeepRule) {
+    guard !busy else { return }
+    let chosen = DuplicateFinder.selection(groups: duplicates.groups, keep: rule)
+    duplicateSelected = chosen
+    if chosen.isEmpty { message = "没有符合这条规则的副本可选" }
+  }
+  func selectDuplicatesKeepingFolder() {
+    guard let folder = choose(title: "选择要保留副本的文件夹", directories: true).first else { return }
+    selectDuplicates(keeping: .inFolder(folder))
+  }
+  /// Estimated space the selected copies would free, without the part APFS clones share.
+  var duplicateSelectedBytes: Int64 {
+    duplicates.groups.reduce(0) { boundedBytes($0, $1.reclaimable(selected: duplicateSelected)) }
   }
   func toggleDuplicate(_ item: ScanItem, in group: DuplicateGroup) {
     if duplicateSelected.contains(item.id) {
@@ -536,7 +554,8 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     let home = self.home
     DispatchQueue.global(qos: .utility).async {
       let entries = SystemDataReport.collect(home: home, snapshot: snapshot)
-      DispatchQueue.main.async { self.systemData = entries; self.checkingSystemData = false }
+      let apps = AppDataExplainers.collect(home: home)
+      DispatchQueue.main.async { self.systemData = entries; self.appData = apps; self.checkingSystemData = false }
     }
   }
   func findDependencies() {
@@ -568,8 +587,14 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     save(growth.snapshots, "growth-history.json")
   }
   var growthChanges: [GrowthChange] {
-    guard let pair = growth.comparison(days: growthDays) else { return [] }
+    guard let pair = growth.looseComparison(days: growthDays) else { return [] }
     return GrowthHistory.changes(from: pair.0, to: pair.1)
+  }
+  /// True when the two records being compared covered different folders or permissions,
+  /// so only apps read completely both times are compared.
+  var growthComparisonIsPartial: Bool {
+    guard let pair = growth.looseComparison(days: growthDays) else { return false }
+    return pair.0.coverage != pair.1.coverage
   }
   func recordMemory(_ snapshot: SystemSnapshot) {
     memoryTrend.record(snapshot)
@@ -621,7 +646,7 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
       "内存压力：" + snapshot.pressureLabel, "正在使用：" + formatBytes(snapshot.memoryUsed),
       "交换空间：" + formatBytes(snapshot.swap), "磁盘可用：" + formatBytes(snapshot.diskFree),
     ] { menu.addItem(NSMenuItem(title: L(title), action: nil, keyEquivalent: "")) }
-    if snapshot.diskFree < 20_000_000_000 {
+    if snapshot.diskFree > 0, snapshot.diskFree < SpaceAlertCenter.shared.thresholdBytes {
       menu.addItem(NSMenuItem(title: L("磁盘可用空间较少"), action: nil, keyEquivalent: ""))
     }
     menu.addItem(.separator())
@@ -640,9 +665,12 @@ enum WorkbenchSection: String, CaseIterable, Identifiable {
     item.menu = menu
   }
   @objc private func show() {
+    // The Dock icon is hidden while only the menu bar item is left; bring it back first.
+    NSApp.setActivationPolicy(.regular)
     open()
     NSApp.activate(ignoringOtherApps: true)
-    NSApp.windows.first(where: { $0.identifier?.rawValue == "main" || $0.title.contains("轻扫") })?
+    let windows = NSApp.windows.filter { $0.styleMask.contains(.titled) && !($0 is NSPanel) }
+    (windows.first { $0.identifier?.rawValue.hasPrefix("main") == true } ?? windows.first { $0.title == L("轻扫") })?
       .makeKeyAndOrderFront(nil)
   }
   @objc private func turnOff() { disable() }

@@ -23,6 +23,11 @@ Data is saved under `~/Library/Application Support/QingSweep/`, including:
 - Ignore rules, cleanup history, batch receipts and per-file operation logs.
 - Identity metadata, content checksums and original-media associations explicitly confirmed by the user.
 - Tool-task history, growth snapshots and related settings.
+- Versions after 1.9.0 Beta also keep a free-space reading for the startup disk every few hours (for the growth charts), the running total freed by records you cleared, and the rules you chose to ignore.
+
+Versions after 1.9.0 Beta can show, in My Mac, how much space WeChat, QQ, WeCom, Feishu, DingTalk, NetEase Cloud Music and Telegram data takes. This only adds up the size of those apps' data folders. It does not read chat content, does not store the file names inside, and never moves or deletes anything there.
+
+Open at login is off by default. When you turn it on, Stowfin registers itself through macOS login items, and you can turn it off any time in System Settings → General → Login Items.
 
 Language choice is saved separately in macOS-managed local application preferences. It changes presentation, not the stored identities of scanned or recoverable files.
 
